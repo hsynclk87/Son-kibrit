@@ -180,39 +180,153 @@ function rentUnit(id){const u=state.units.find(x=>x.id===id);if(!u)return;u.rent
 function modal(text,yes){$('modal').innerHTML='<h2>Şirket yönetimi</h2><p>'+text+'</p><div class="modalactions"><button id="no">Vazgeç</button><button class="primary" id="yes">Onayla</button></div>';$('modalback').classList.add('open');$('no').onclick=()=>$('modalback').classList.remove('open');$('yes').onclick=()=>{$('modalback').classList.remove('open');yes()}}
 function initScene(){
  const host=$('scene');if(!host||host.dataset.ready)return;host.dataset.ready='1';
- const scene=new THREE.Scene();scene.background=new THREE.Color(0x899b91);scene.fog=new THREE.Fog(0x899b91,17,42);
- const camera=new THREE.PerspectiveCamera(38,host.clientWidth/host.clientHeight,.1,100);camera.position.set(10,9,13);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.prepend(renderer.domElement);
- scene.add(new THREE.HemisphereLight(0xe7f0ed,0x586353,2));
- const sun=new THREE.DirectionalLight(0xffe0b4,3.1);sun.position.set(-7,14,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0x777e6a,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
- const roadmat=new THREE.MeshStandardMaterial({color:0x343c39,roughness:.95});
- for(let i=-2;i<=2;i++){const road=new THREE.Mesh(new THREE.BoxGeometry(80,.035,2.2),roadmat);road.position.set(0,.02,i*9);scene.add(road);const cross=new THREE.Mesh(new THREE.BoxGeometry(2.2,.04,80),roadmat);cross.position.set(i*12,.025,0);scene.add(cross)}
- const bmat=[0x9caa9e,0xc0b9a5,0x858f8a,0xb6aa93].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.78}));
- for(let i=0;i<58;i++){
-  const x=(Math.random()-.5)*65,z=(Math.random()-.5)*65;if(Math.abs(x)<8&&Math.abs(z)<8)continue;
-  const w=1.5+Math.random()*3,d=1.5+Math.random()*3,h=2+Math.random()*10;
-  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),bmat[i%4]);b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;scene.add(b);
-  const winmat=new THREE.MeshStandardMaterial({color:0x405b5c,metalness:.15,roughness:.25,emissive:0x182b2b});
-  for(let yy=1.1;yy<h-.5;yy+=1.15){for(let xx=-w/2+.35;xx<w/2;xx+=.65){const win=new THREE.Mesh(new THREE.BoxGeometry(.27,.38,.025),winmat);win.position.set(x+xx,yy,z+d/2+.014);scene.add(win)}}
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaba4);scene.fog=new THREE.Fog(0x9aaba4,24,62);
+ const camera=new THREE.PerspectiveCamera(36,host.clientWidth/host.clientHeight,.1,120);camera.position.set(13,10,16);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;host.prepend(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xeaf4ee,0x596354,2.05));
+ const sun=new THREE.DirectionalLight(0xffe2bd,3.3);sun.position.set(-9,18,11);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;scene.add(sun);
+ const mat=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+ const box=(parent,w,h,d,material,x,y,z,cast=true)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m};
+ const cyl=(parent,rt,rb,h,material,x,y,z,segments=12)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m};
+ const ground=box(scene,100,.18,100,mat(0x828b78,1),0,-.12,0,false);
+ const roadmat=mat(0x3d4744,.96),lineMat=mat(0xd9d3b9,.8);
+ for(let i=-2;i<=2;i++){box(scene,100,.035,2.4,roadmat,0,.005,i*12,false);box(scene,2.4,.04,100,roadmat,i*14,.01,0,false);for(let x=-46;x<48;x+=5)box(scene,1.9,.012,.075,lineMat,x,.03,i*12,false)}
+ const cityMats=[mat(0x9eaaa1),mat(0xc2b9a6),mat(0x818e89),mat(0xb4a58f)];
+ const glass=mat(0x42636a,.22,.25),roof=mat(0x69756e);
+ for(let i=0;i<68;i++){
+  const x=(Math.random()-.5)*82,z=(Math.random()-.5)*82;if(Math.abs(x)<10&&Math.abs(z)<10)continue;
+  const w=2+Math.random()*3.2,d=2+Math.random()*3.2,h=3+Math.random()*13;
+  box(scene,w,h,d,cityMats[i%4],x,h/2,z);
+  box(scene,w+.08,.12,d+.08,roof,x,h+.06,z,false);
+  for(let yy=1.1;yy<h-.4;yy+=1.25)for(let xx=-w/2+.35;xx<w/2-.1;xx+=.72){
+   box(scene,.34,.48,.035,glass,x+xx,yy,z+d/2+.025,false);
+   if(Math.random()>.45)box(scene,.34,.48,.035,glass,x+xx,yy,z-d/2-.025,false);
+  }
  }
- const park=new THREE.Mesh(new THREE.BoxGeometry(7,.12,7),new THREE.MeshStandardMaterial({color:0x687e5b}));park.position.set(-4,.06,-3);scene.add(park);
- for(let i=0;i<9;i++){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.14,.8,7),new THREE.MeshStandardMaterial({color:0x58452f}));trunk.position.set(-6+(i%3)*2,.45,-5+Math.floor(i/3)*2);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(.65,10,8),new THREE.MeshStandardMaterial({color:0x3e6246,roughness:1}));crown.position.set(trunk.position.x,1.25,trunk.position.z);crown.castShadow=true;scene.add(crown)}
- const p=state.projects.find(x=>x.progress<100)||state.projects[0];
- if(p){
-  const height=p.floors*1.05,base=new THREE.Mesh(new THREE.BoxGeometry(4.4,.25,4),new THREE.MeshStandardMaterial({color:0x777b75}));base.position.set(0,.15,0);base.castShadow=true;scene.add(base);
-  const floorMat=new THREE.MeshStandardMaterial({color:p.quality==='luxury'?0xbca987:p.quality==='premium'?0xaab3a8:0x929c92,roughness:.48,metalness:.08});
-  const built=Math.max(0,Math.floor(p.floors*p.progress/100));
-  for(let f=0;f<built;f++){const slab=new THREE.Mesh(new THREE.BoxGeometry(4.1,.16,3.7),new THREE.MeshStandardMaterial({color:0x999b91}));slab.position.set(0,.4+f*1.05,0);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);const walls=new THREE.Mesh(new THREE.BoxGeometry(3.9,.86,3.5),floorMat);walls.position.set(0,.91+f*1.05,0);walls.castShadow=true;scene.add(walls);const glass=new THREE.Mesh(new THREE.BoxGeometry(3.95,.58,.035),new THREE.MeshStandardMaterial({color:0x41666a,metalness:.35,roughness:.18}));glass.position.set(0,.92+f*1.05,1.77);scene.add(glass)}
-  if(p.progress<100){const craneMat=new THREE.MeshStandardMaterial({color:0xd0a54d,metalness:.55,roughness:.4});const tower=new THREE.Mesh(new THREE.BoxGeometry(.16,height+4,.16),craneMat);tower.position.set(-3,(height+4)/2,0);scene.add(tower);const arm=new THREE.Mesh(new THREE.BoxGeometry(8,.14,.16),craneMat);arm.position.set(0,height+4,0);scene.add(arm);const cable=new THREE.Mesh(new THREE.BoxGeometry(.035,2,.035),new THREE.MeshStandardMaterial({color:0x303532}));cable.position.set(2,height+3,0);scene.add(cable)}
+ // Site footprint, excavation, access road and perimeter safety fencing
+ const site= new THREE.Group();scene.add(site);
+ box(site,15,.14,13,mat(0x9b927c),0,.08,0,false);
+ box(site,10,.2,8,mat(0x6c6557),0,.18,0,false);
+ const fenceMat=mat(0xd4a64f,.65,.12),fenceDark=mat(0x303a35);
+ for(let x=-7;x<=7;x+=1.4){cyl(site,.045,.055,1.25,fenceMat,x,.78,-6.25,8);box(site,.12,.09,.12,fenceDark,x,.16,-6.25,false)}
+ box(site,14,.1,.1,fenceMat,0,1.3,-6.25,false);
+ for(let z=-5.6;z<=5.7;z+=1.4){cyl(site,.045,.055,1.25,fenceMat,-7,.78,z,8);cyl(site,.045,.055,1.25,fenceMat,7,.78,z,8)}
+ box(site,.1,.1,12,fenceMat,-7,1.3,0,false);box(site,.1,.1,12,fenceMat,7,1.3,0,false);
+ // Foundation pads, rebar starter cages and stacked materials
+ const concrete=mat(0x9a9d94),steel=mat(0x596a6a,.35,.75),wood=mat(0x8b6844);
+ for(let x=-2.6;x<=2.6;x+=2.6){for(let z=-2.1;z<=2.1;z+=2.1){box(site,1.65,.36,1.5,concrete,x,.48,z);for(let k=0;k<4;k++){cyl(site,.025,.025,1.15,steel,x-.35+k*.23,1.1,z,7);cyl(site,.025,.025,1.15,steel,x,.1+1.0,z-.35+k*.23,7)}}}
+ for(let n=0;n<4;n++){box(site,1.8,.16,.7,wood,-5.2,.32,-3.8+n*.25,false);box(site,1.8,.16,.7,wood,-5.2,.52,-3.8+n*.25,false)}
+ // Active building: floors appear as the construction percentage rises
+ const project=state.projects.find(x=>x.progress<100)||state.projects[0];
+ let buildingHeight=0;
+ if(project){
+  const floors=project.floors,completed=Math.min(floors,Math.floor(floors*project.progress/100));
+  const facade=mat(project.quality==='luxury'?0xc3b18d:project.quality==='premium'?0xb6c0b4:0x9da99f,.48,.08);
+  const floorGlass=mat(0x41666c,.18,.28),slabMat=mat(0xaaa99d,.88);
+  box(site,5.1,.25,4.6,concrete,0,.55,0);
+  for(let f=0;f<completed;f++){
+   const y=1.05+f*1.12;
+   box(site,4.8,.16,4.3,slabMat,0,y,0);
+   box(site,4.55,.82,.16,facade,0,y+.49,-2.05);
+   box(site,.16,.82,4.1,facade,-2.2,y+.49,0);
+   box(site,.16,.82,4.1,facade,2.2,y+.49,0);
+   for(let wx=-1.5;wx<=1.51;wx+=1.5)box(site,1.12,.58,.045,floorGlass,wx,y+.5,-1.955,false);
+   for(let wz=-1.2;wz<=1.21;wz+=1.2)box(site,.045,.58,1.02,floorGlass,2.115,y+.5,wz,false);
+   // floor-edge safety rails
+   const rail=mat(0xe0b54f,.6,.15);
+   box(site,4.8,.045,.045,rail,0,y+.91,2.12,false);box(site,.045,.045,4.25,rail,-2.38,y+.91,0,false);
+   buildingHeight=y+1.05;
+  }
+  if(completed===0){
+   // visible starter columns when the job has only just begun
+   for(let x of [-2,2])for(let z of [-1.8,1.8])box(site,.22,.85,.22,concrete,x,.95,z);
+  }
+  // modular scaffolding on the front and side elevations
+  const scaffold=mat(0x60736e,.4,.55),deck=mat(0x9a9c91);
+  const maxLevel=Math.max(1,completed);
+  for(let f=0;f<Math.min(floors,maxLevel+1);f++){
+   const y=.75+f*1.12;
+   for(let x of [-2.65,2.65]){cyl(site,.045,.045,1.1,scaffold,x,y+.5,2.45,8);cyl(site,.045,.045,1.1,scaffold,x,y+.5,-2.45,8)}
+   box(site,5.4,.07,.12,deck,0,y,2.45,false);
+   box(site,5.4,.07,.12,deck,0,y,-2.45,false);
+  }
+  // Tower crane mast, rotating jib and hanging cable
+  const crane=new THREE.Group();crane.position.set(-5.3,0,1.8);site.add(crane);
+  const yellow=mat(0xd5a33f,.45,.3),darkMetal=mat(0x48534e,.4,.7);
+  box(crane,.34,Math.max(6,buildingHeight+4),.34,yellow,0,Math.max(3,buildingHeight/2+2),0);
+  const craneTop=Math.max(7,buildingHeight+4.5);
+  const jib=new THREE.Group();jib.position.y=craneTop;crane.add(jib);
+  box(jib,10,.22,.3,yellow,1.8,0,0);box(jib,3,.18,.24,yellow,-5,0,0);
+  for(let x=-3.5;x<=6;x+=1.5){const brace=box(jib,.055,1.0,.055,darkMetal,x,.45,0,false);brace.rotation.z=.45}
+  const cable=box(jib,.035,2.5,.035,darkMetal,4.2,-1.35,0,false);
+  box(jib,.75,.15,.65,yellow,4.2,-2.65,0);
+  // Site equipment: articulated excavator with bucket and rotating upper body
+  const excavator=new THREE.Group();excavator.position.set(4.4,.2,3.6);site.add(excavator);
+  const rubber=mat(0x252b29,.95),machineYellow=mat(0xd9a52e,.52,.22),cabGlass=mat(0x35565a,.18,.3);
+  box(excavator,2.1,.42,.85,rubber,0,.28,0);box(excavator,1.65,.65,.9,machineYellow,0,.78,0);
+  box(excavator,.72,.82,.72,cabGlass,-.45,1.25,-.04);
+  const arm1=box(excavator,.22,1.55,.24,machineYellow,.65,1.55,-.1);arm1.rotation.z=-.38;
+  const arm2=box(excavator,.17,1.18,.19,machineYellow,1.25,2.1,-.1);arm2.rotation.z=.48;
+  const bucket=box(excavator,.48,.28,.46,darkMetal,1.65,1.55,-.1);bucket.rotation.z=-.3;
+  // Concrete mixer truck and dump truck
+  function makeTruck(x,z,kind){
+   const g=new THREE.Group();g.position.set(x,.12,z);site.add(g);
+   const tire=mat(0x202624,.98),body=kind==='mixer'?mat(0xd9d8ca,.55,.12):mat(0xc17b3d,.7,.1);
+   for(let wx of [-.95,.85])for(let wz of [-.48,.48]){const wheel=cyl(g,.27,.27,.16,tire,wx,.3,wz,16);wheel.rotation.x=Math.PI/2}
+   box(g,2.3,.45,1.05,body,0,.68,0);
+   box(g,.72,.72,.92,kind==='mixer'?mat(0xd3a33d):mat(0x56706b),-.72,1.15,0);
+   if(kind==='mixer'){const drum=cyl(g,.58,.58,1.05,mat(0xd7d8d1,.4,.28),.35,1.18,0,20);drum.rotation.z=Math.PI/2}
+   else{const bed=box(g,1.2,.38,.95,mat(0x9a5934),.48,1.05,0);bed.rotation.z=-.08}
+   return g;
+  }
+  const mixer=makeTruck(-4.9,.2,'mixer'),dump=makeTruck(4.9,-4.1,'dump');
+  // Human scale worker figures, helmets and reflective vests
+  const skin=mat(0xb98763),vest=mat(0xe18b32,.65),pants=mat(0x35443e),helmet=mat(0xe4bd55,.45);
+  const workers=[];
+  function worker(x,z,phase){
+   const g=new THREE.Group();g.position.set(x,.18,z);site.add(g);
+   const torso=box(g,.34,.62,.22,vest,0,1.0,0);const head=cyl(g,.16,.16,.28,skin,0,1.48,0,12);
+   cyl(g,.2,.2,.12,helmet,0,1.67,0,14);
+   const left=box(g,.13,.5,.14,vest,-.25,1.02,0);left.rotation.z=-.2;
+   const right=box(g,.13,.5,.14,vest,.25,1.02,0);right.rotation.z=.2;
+   const leg1=box(g,.14,.52,.16,pants,-.1,.43,0),leg2=box(g,.14,.52,.16,pants,.1,.43,0);
+   workers.push({g,leg1,leg2,phase});return g;
+  }
+  worker(-3.7,3.1,0);worker(-1.5,-4.7,1.7);worker(3.1,-2.8,3.1);worker(1.5,4.7,4.4);
+  // Work lights, concrete blocks and striped warning bollards
+  for(let x of [-6.3,6.3])for(let z of [-5.5,5.5]){cyl(site,.11,.11,.75,mat(0xd04b36),x,.45,z,10);cyl(site,.13,.13,.13,helmet,x,.85,z,10)}
+  for(let i=0;i<5;i++){box(site,.75,.35,.45,mat(0x929b91),-5.7+i*.32,.25,4.5,false)}
+  // Site signboard
+  box(site,2.8,1.15,.12,mat(0x26382e),0,2.1,-6.05,false);
+  box(site,2.55,.82,.035,mat(0xc8a66b),0,2.1,-5.97,false);
+  const signText=document.createElement('canvas');signText.width=512;signText.height=160;const ctx=signText.getContext('2d');ctx.fillStyle='#1c2b21';ctx.fillRect(0,0,512,160);ctx.fillStyle='#e9d5ad';ctx.font='bold 34px Arial';ctx.fillText(project?project.name.toLocaleUpperCase('tr-TR'):'SON HAT İNŞAAT',18,68);ctx.font='24px Arial';ctx.fillText('GÜVENLİ ŞANTİYE · İSTANBUL',18,112);
+  const tex=new THREE.CanvasTexture(signText);const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.5,.78),new THREE.MeshBasicMaterial({map:tex}));sign.position.set(0,2.1,-5.94);site.add(sign);
+ } else {
+  // No project yet: prepared plot with a compact site office and materials yard
+  box(site,4.2,1.5,3.1,mat(0x9aab9d),0,.85,0);box(site,4.3,.12,3.2,mat(0x42554a),0,1.65,0);
+  box(site,1.1,.75,.04,glass,-.7,1,1.57,false);box(site,1.1,.75,.04,glass,.7,1,1.57,false);
+  for(let i=0;i<3;i++)box(site,1.6,.18,.7,wood,-4,.3,-3+i*.25,false);
+  const crane= new THREE.Group();crane.position.set(4,0,-1);site.add(crane);box(crane,.3,8,.3,mat(0xd5a33f),0,4,0);box(crane,7,.2,.25,mat(0xd5a33f),1,8,0);
+  worker(-2,3,0);worker(2,-3,2);
  }
+ // Small surrounding green spaces and trees
+ for(let i=0;i<14;i++){const x=(Math.random()-.5)*34,z=(Math.random()-.5)*34;if(Math.abs(x)<9&&Math.abs(z)<9)continue;cyl(scene,.1,.15,.8,mat(0x654c35),x,.4,z,7);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.7+Math.random()*.3,1),mat(0x46684b,1));crown.position.set(x,1.2,z);crown.castShadow=true;scene.add(crown)}
  let down=false,px=0,rot=0,zoom=1;
  renderer.domElement.addEventListener('pointerdown',e=>{down=true;px=e.clientX;renderer.domElement.setPointerCapture(e.pointerId)});
  renderer.domElement.addEventListener('pointerup',()=>down=false);
+ renderer.domElement.addEventListener('pointercancel',()=>down=false);
  renderer.domElement.addEventListener('pointermove',e=>{if(down){rot+=(e.clientX-px)*.008;px=e.clientX}});
- renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.65,Math.min(1.7,zoom+e.deltaY*.001));e.preventDefault()},{passive:false});
+ renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.62,Math.min(1.8,zoom+e.deltaY*.001));e.preventDefault()},{passive:false});
  const clock=new THREE.Clock();
- function loop(){if(!host.isConnected){renderer.dispose();return}requestAnimationFrame(loop);const t=clock.getElapsedTime();camera.position.set(Math.sin(rot+0.65)*15/zoom,8+Math.sin(t*.12)*.12,Math.cos(rot+0.65)*15/zoom);camera.lookAt(0,2,0);renderer.render(scene,camera)}
+ function loop(){
+  if(!host.isConnected){renderer.dispose();return}
+  requestAnimationFrame(loop);const t=clock.getElapsedTime();
+  if(typeof crane!=='undefined'&&crane.children.length)crane.rotation.y=Math.sin(t*.18)*.3;
+  if(typeof excavator!=='undefined'){excavator.rotation.y=Math.sin(t*.35)*.08;arm1.rotation.z=-.38+Math.sin(t*.8)*.08;arm2.rotation.z=.48+Math.sin(t*.8+.7)*.12;bucket.rotation.z=-.3+Math.sin(t*.8+1.2)*.12}
+  if(typeof mixer!=='undefined')mixer.rotation.y=Math.sin(t*.22)*.035;
+  workers.forEach(w=>{const swing=Math.sin(t*2+w.phase)*.14;w.leg1.rotation.x=swing;w.leg2.rotation.x=-swing;w.g.position.y=.18+Math.abs(Math.sin(t*2+w.phase))*.025});
+  camera.position.set(Math.sin(rot+.68)*17/zoom,9.5,Math.cos(rot+.68)*17/zoom);camera.lookAt(0,2.2,0);renderer.render(scene,camera);
+ }
  loop();
 }
 render();
