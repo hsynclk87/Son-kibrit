@@ -102,7 +102,7 @@ function levelUp() {
   p.xp -= p.need; p.level++; p.need = Math.ceil(p.need * 1.3) + 2;
   beep(880, .3, 'triangle', .1);
   const picks = [...ups].sort(() => Math.random() - .5).slice(0, 3);
-  menu(\`<h2>Seviye \${p.level}!</h2>\`, picks.map(([n, d, f]) => [\`<b>\${n}</b><br><small>\${d}</small>\`, () => { f(); resume(); }]));
+  menu(`<h2>Seviye ${p.level}!</h2>`, picks.map(([n, d, f]) => [`<b>${n}</b><br><small>${d}</small>`, () => { f(); resume(); }]));
 }
 
 function start() {
@@ -157,7 +157,7 @@ function end(win) {
   state = 'over';
   const record = score > best;
   if (record) { best = score; try { localStorage.setItem('neonBest', best); } catch {} }
-  menu(\`<h1>\${win ? '🏆 Kazandın!' : '💀 Oyun Bitti'}</h1><p>Skor: \${score}<br>Rekor: \${best}\${record ? ' 🎉' : ''}</p>\`, [['🔄 Tekrar Oyna', start]]);
+  menu(`<h1>${win ? '🏆 Kazandın!' : '💀 Oyun Bitti'}</h1><p>Skor: ${score}<br>Rekor: ${best}${record ? ' 🎉' : ''}</p>`, [['🔄 Tekrar Oyna', start]]);
 }
 
 // ---------- Güncelleme ----------
@@ -281,9 +281,9 @@ function draw() {
   g.fillStyle = '#fff'; g.font = '16px system-ui';
   const left = Math.max(0, Math.ceil(300 - time));
   g.textAlign = 'left'; g.fillText('❤️'.repeat(Math.max(0, p.hp)), 10, 34);
-  g.fillText(\`Sv \${p.level}  ⭐ \${score}\`, 10, 58);
-  g.textAlign = 'right'; g.fillText(\`⏱ \${Math.floor(left / 60)}:\${String(left % 60).padStart(2, '0')}\`, W - 10, 34);
-  if (combo > 4) g.fillText(\`🔥 \${combo} kombo\`, W - 10, 58);
+  g.fillText(`Sv ${p.level}  ⭐ ${score}`, 10, 58);
+  g.textAlign = 'right'; g.fillText(`⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, W - 10, 34);
+  if (combo > 4) g.fillText(`🔥 ${combo} kombo`, W - 10, 58);
   $('dash').style.opacity = p.cd > 0 ? .3 : 1;
 }
 
@@ -296,7 +296,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-menu(\`<h1>⚡ NEON KUŞATMA</h1><p>Sürükleyerek hareket et, 💨 ile atıl.<br>5 dakika hayatta kal!<br><br>Rekor: \${best}</p>\`, [['▶️ Başla', start]]);
+menu(`<h1>⚡ NEON KUŞATMA</h1><p>Sürükleyerek hareket et, 💨 ile atıl.<br>5 dakika hayatta kal!<br><br>Rekor: ${best}</p>`, [['▶️ Başla', start]]);
 </script>
 </body>
 </html>
