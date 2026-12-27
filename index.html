@@ -126,7 +126,7 @@ function makeBarrels() {
 // ---------- İnsansı modeller ----------
 const assets = {};
 async function load(name, file) {
-  assets[name] = await new GLTFLoader().loadAsync(\`https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/\${file}.glb\`);
+  assets[name] = await new GLTFLoader().loadAsync(`https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/${file}.glb`);
 }
 function actor(name, color, scale = 1) {
   const root = new THREE.Group(), mats = [], actions = {};
@@ -585,12 +585,12 @@ function waveDone() {
   p.ammo.forEach((a, i) => a.stock = guns[i].stock);
   p.hp = Math.min(p.max, p.hp + 30);
   const picks = [...ups].sort(() => Math.random() - .5).slice(0, 3);
-  menu(\`<h2>Dalga \${wave} temizlendi</h2><p>Bir geliştirme seç</p>\`, picks.map(([n, f]) => [n, () => { f(); nextWave(); }]));
+  menu(`<h2>Dalga ${wave} temizlendi</h2><p>Bir geliştirme seç</p>`, picks.map(([n, f]) => [n, () => { f(); nextWave(); }]));
 }
 function end(win) {
   state = 'over';
   if (score > best) { best = score; try { localStorage.setItem('sonHatBest', best); } catch {} }
-  menu(\`<h1>\${win ? '🏆 Görev Tamam' : '💀 Düştün'}</h1><p>Skor: \${score}<br>Rekor: \${best}</p>\`, [['Tekrar Oyna', start]]);
+  menu(`<h1>${win ? '🏆 Görev Tamam' : '💀 Düştün'}</h1><p>Skor: ${score}<br>Rekor: ${best}</p>`, [['Tekrar Oyna', start]]);
 }
 function start() {
   initAudio();
@@ -692,14 +692,18 @@ function frame(dt) {
     }
 
     const a = p.ammo[p.gun];
-    $('left').innerHTML = \`❤️ \${Math.max(0, Math.ceil(p.hp))} &nbsp;🛡️ \${Math.floor(p.armor)}<br>⚡ \${Math.floor(p.stamina)}<br>⭐ \${score}\`;
-    $('right').innerHTML = \`Dalga \${wave}/8 · Düşman \${foes.length + queue.length}<br>\${guns[p.gun].name}: \${p.reloading > 0 ? 'Dolduruluyor...' : a.mag + ' / ' + a.stock}<br>💣 \${p.nades}\`;
+    $('left').innerHTML = `❤️ ${Math.max(0, Math.ceil(p.hp))} &nbsp;🛡️ ${Math.floor(p.armor)}<br>⚡ ${Math.floor(p.stamina)}<br>⭐ ${score}`;
+    $('right').innerHTML = `Dalga ${wave}/8 · Düşman ${foes.length + queue.length}<br>${guns[p.gun].name}: ${p.reloading > 0 ? 'Dolduruluyor...' : a.mag + ' / ' + a.stock}<br>💣 ${p.nades}`;
   }
   renderer.render(scene, camera);
 }
 
 async function boot() {
-  await Promise.allSettled([load('soldier', 'Soldier'), load('robot', 'Xbot')]);
+  // Karakter modelleri yavaş veya erişilemez olsa da oyun açılabilsin.
+  await Promise.race([
+    Promise.allSettled([load('soldier', 'Soldier'), load('robot', 'Xbot')]),
+    new Promise(resolve => setTimeout(resolve, 9000))
+  ]);
   hero = actor('soldier');
   gun = makeGun(hero.root, .8);
   makeBarrels();
@@ -709,7 +713,7 @@ async function boot() {
     last = now;
     frame(dt);
   });
-  menu(\`<h1>🎖️ SON HAT</h1><p>8 dalgayı püskürt.<br>Siper al, mermini say, varilleri kullan.<br><br>Rekor: \${best}</p>\`, [['Göreve Başla', start]]);
+  menu(`<h1>🎖️ SON HAT</h1><p>8 dalgayı püskürt.<br>Siper al, mermini say, varilleri kullan.<br><br>Rekor: ${best}</p>`, [['Göreve Başla', start]]);
 }
 boot();
 </script>
