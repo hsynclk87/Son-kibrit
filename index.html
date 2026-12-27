@@ -136,8 +136,13 @@ function actor(name, color, scale = 1) {
     model.traverse(o => {
       if (!o.isMesh) return;
       o.material = o.material.clone();
-      if (color) o.material.color.set(color);
+      if (color) o.material.color.multiply(new THREE.Color(color));
+      // Daha doğal yüzeyler: dokuları koru, metal/üniforma ayrımını belirginleştir.
+      o.material.roughness = Math.min(1, Math.max(.28, o.material.roughness ?? .72));
+      o.material.metalness = Math.min(.35, o.material.metalness ?? .05);
+      o.material.envMapIntensity = 1.15;
       o.castShadow = true;
+      o.receiveShadow = true;
       o.frustumCulled = false;
       mats.push(o.material);
     });
@@ -167,8 +172,16 @@ function actor(name, color, scale = 1) {
 }
 function makeGun(parent, length) {
   const g = new THREE.Group();
-  mesh(Box(.12, .16, length), metal, 0, 0, length / 2, g);
-  mesh(Box(.08, .25, .14), metal, 0, -.17, .25, g);
+  const receiver = std({ color:0x171b20, metalness:.82, roughness:.28 });
+  const polymer = std({ color:0x24201b, roughness:.82 });
+  const steel = std({ color:0x555b60, metalness:.95, roughness:.22 });
+  mesh(Box(.16, .19, length * .72), receiver, 0, 0, length * .38, g);
+  mesh(Box(.055, .055, length * .9), steel, 0, .105, length * .43, g);
+  mesh(Cyl(.035, length * .48), steel, 0, .015, length * .78, g).rotation.x = Math.PI / 2;
+  mesh(Box(.085, .27, .16), polymer, 0, -.19, .2, g);
+  mesh(Box(.13, .12, .22), polymer, 0, -.015, -.09, g);
+  mesh(Box(.045, .035, .22), steel, 0, .125, .22, g);
+  mesh(Box(.035, .07, .045), steel, 0, .16, .24, g);
   g.position.set(.18, 1.25, .15);
   parent.add(g);
   return g;
@@ -205,25 +218,49 @@ let state = 'menu', wave = 0, queue = [], spawnT = 0, score = 0, shake = 0, time
 try { best = +localStorage.getItem('sonHatBest') || 0; } catch {}
 
 // ---------- Ses ----------
-let ac, noise;
+let ac, noise, master, reverb, audioReady = false;
 function initAudio() {
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = .78;
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 4;
+    comp.attack.value = .003; comp.release.value = .22;
+    const seconds = 1.35, impulse = ac.createBuffer(2, ac.sampleRate * seconds, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = impulse.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.8);
+    }
+    reverb = ac.createConvolver(); reverb.buffer = impulse;
+    const wet = ac.createGain(); wet.gain.value = .2;
+    master.connect(comp).connect(ac.destination);
+    reverb.connect(wet).connect(comp);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   ac.resume();
+  audioReady = true;
 }
 function bang(freq, len, vol) {
-  if (!ac) return;
-  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(), t = ac.currentTime;
-  s.buffer = noise;
-  f.type = 'lowpass'; f.frequency.value = freq;
-  a.gain.setValueAtTime(vol, t);
-  a.gain.exponentialRampToValueAtTime(.001, t + len);
-  s.connect(f).connect(a).connect(ac.destination);
-  s.start(t); s.stop(t + len);
+  if (!ac || !audioReady) return;
+  const t = ac.currentTime;
+  // Keskin mekanik çatlama + düşük frekanslı gövde + kısa ortam yankısı.
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain();
+  s.buffer = noise; f.type = 'lowpass';
+  f.frequency.setValueAtTime(Math.min(9500, freq * 2.8), t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(180, freq * .28), t + Math.max(.06, len));
+  a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(Math.max(.0002, vol), t + .004);
+  a.gain.exponentialRampToValueAtTime(.0001, t + Math.max(.08, len));
+  s.connect(f).connect(a); a.connect(master); a.connect(reverb);
+  s.start(t); s.stop(t + Math.max(.08, len));
+  const osc = ac.createOscillator(), low = ac.createBiquadFilter(), thump = ac.createGain();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(Math.max(38, freq * .075), t);
+  osc.frequency.exponentialRampToValueAtTime(34, t + .12);
+  thump.gain.setValueAtTime(vol * .7, t); thump.gain.exponentialRampToValueAtTime(.0001, t + .16);
+  low.type = 'lowpass'; low.frequency.value = 180;
+  osc.connect(low).connect(thump).connect(master);
+  osc.start(t); osc.stop(t + .17);
 }
 
 // ---------- Kontroller ----------
