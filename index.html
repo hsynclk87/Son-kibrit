@@ -3,20 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Neon Kuşatma 3D</title>
+<title>Neon Kuşatma PRO</title>
 <style>
-  body { margin:0; overflow:hidden; background:#070714; color:#fff; font-family:system-ui,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  body { margin:0; overflow:hidden; background:#050511; color:#fff; font-family:system-ui,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
   canvas { display:block; }
-  #xp { position:fixed; top:0; left:0; height:8px; width:0; background:#3bb8ff; }
+  #fx { position:fixed; inset:0; pointer-events:none; }
   #hud { position:fixed; top:14px; left:10px; right:10px; display:flex; justify-content:space-between; pointer-events:none; text-shadow:0 2px 4px #000; line-height:1.6; }
-  #boss { position:fixed; top:72px; left:15%; width:70%; height:8px; background:#400; display:none; }
-  #boss div { height:100%; background:#ff7b00; }
-  #dash { position:fixed; right:20px; bottom:35px; width:84px; height:84px; border-radius:50%; border:3px solid #0ff; background:#0ff2; color:#fff; font-size:30px; touch-action:none; }
-  #joy, #knob { position:fixed; border-radius:50%; pointer-events:none; transform:translate(-50%,-50%); display:none; }
-  #joy { width:100px; height:100px; border:2px solid #fff5; }
-  #knob { width:44px; height:44px; background:#fff6; }
-  #menu { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#070714cc; text-align:center; padding:20px; }
-  #menu button { width:100%; max-width:320px; margin:6px; padding:16px; font-size:16px; color:#fff; background:#17173a; border:2px solid #0ff; border-radius:14px; }
+  #xp { position:fixed; top:0; left:0; height:8px; width:0; background:linear-gradient(90deg,#3bb8ff,#c03bff); }
+  #btns { position:fixed; right:12px; bottom:24px; display:flex; flex-direction:column; gap:10px; }
+  #btns button { width:70px; height:70px; border-radius:50%; border:3px solid #0ff; background:#0ff2; color:#fff; font-size:20px; touch-action:none; }
+  #menu { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:safe center; align-items:center; overflow:auto; background:#050511d0; text-align:center; padding:16px; box-sizing:border-box; touch-action:pan-y; }
+  #menu button { width:100%; max-width:320px; margin:5px; padding:13px; font-size:15px; color:#fff; background:#17173a; border:2px solid #0ff; border-radius:14px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -26,11 +23,10 @@
 </script>
 </head>
 <body>
+<canvas id="fx"></canvas>
 <div id="xp"></div>
 <div id="hud"><div id="left"></div><div id="right" style="text-align:right"></div></div>
-<div id="boss"><div></div></div>
-<div id="joy"></div><div id="knob"></div>
-<button id="dash">💨</button>
+<div id="btns"><button id="ult">💥</button><button id="swap">🔫</button><button id="dash">💨</button></div>
 <div id="menu">Yükleniyor...</div>
 
 <script type="module">
@@ -42,28 +38,30 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const $ = id => document.getElementById(id);
-const S = 1 / 30; // oyun birimi -> 3D birimi
+const S = 1 / 30;
+const fx = $('fx'), g2 = fx.getContext('2d');
 
 // ---------- Sahne ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.shadowMap.enabled = true;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070714);
-scene.fog = new THREE.Fog(0x070714, 30, 60);
+scene.background = new THREE.Color(0x050511);
+scene.fog = new THREE.Fog(0x050511, 30, 65);
 const camera = new THREE.PerspectiveCamera(50, 1, .1, 200);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .4, .6));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .85, .5, .55));
 composer.addPass(new OutputPass());
 
-let zoom = 1;
+let zoom = 1, high = true;
 function resize() {
-  const ratio = Math.min(devicePixelRatio, 1.5);
+  const ratio = Math.min(devicePixelRatio, high ? 1.5 : 1);
   renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight);
   composer.setPixelRatio(ratio);
   composer.setSize(innerWidth, innerHeight);
+  fx.width = innerWidth; fx.height = innerHeight;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   zoom = camera.aspect < 1 ? 1.35 : 1;
@@ -71,24 +69,37 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-scene.add(new THREE.HemisphereLight(0x99aaff, 0x221133, 1.5));
-const sun = new THREE.DirectionalLight(0xffffff, 2);
+scene.add(new THREE.HemisphereLight(0x99aaff, 0x221133, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left:-20, right:20, top:20, bottom:-20 });
 scene.add(sun, sun.target);
+const muzzle = new THREE.PointLight(0xffcc66, 0, 10);
+scene.add(muzzle);
 
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200),
-  new THREE.MeshStandardMaterial({ color:0x0d0d24, roughness:.8 }));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color:0x0b0b20, roughness:.55, metalness:.3 }));
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
-const grid = new THREE.GridHelper(200, 100, 0x2a2a70, 0x20204f);
+const grid = new THREE.GridHelper(200, 100, 0x3535a0, 0x1c1c4a);
 grid.position.y = .01;
 scene.add(floor, grid);
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(
+  Array.from({ length:1200 }, (_, i) => i % 3 === 1 ? Math.random() * 6 + .5 : (Math.random() - .5) * 70), 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color:0x8899ff, size:.08 }));
+scene.add(stars);
 
 // ---------- Modeller ----------
-const mat = (color, glow = .15) => new THREE.MeshStandardMaterial({ color, emissive:color, emissiveIntensity:glow, metalness:.4, roughness:.4 });
-const dark = mat(0x222233, 0), eye = mat(0xffffff, 2);
+const types = {
+  chaser: { r:13, hp:24, v:85, c:0xff3b6b, xp:1 },
+  fast:   { r:11, hp:16, v:105, c:0xffd23b, xp:1 },
+  tank:   { r:24, hp:130, v:48, c:0xa45bff, xp:4 },
+  gunner: { r:16, hp:45, v:65, c:0x3bff8a, xp:2 },
+  boss:   { r:52, hp:900, v:55, c:0xff5500, xp:30 }
+};
+const mat = (color, glow = .2) => new THREE.MeshStandardMaterial({ color, emissive:color, emissiveIntensity:glow, metalness:.5, roughness:.35 });
+const dark = mat(0x222238, 0), eye = mat(0xffffff, 2), white = new THREE.MeshBasicMaterial({ color:0xffffff });
 
 function part(parent, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const o = new THREE.Mesh(geo, m);
@@ -102,169 +113,231 @@ const Box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const Ball = r => new THREE.SphereGeometry(r, 12, 12);
 const Cone = (r, h) => new THREE.ConeGeometry(r, h, 8);
 const Cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 12);
+const Torus = (r, t) => new THREE.TorusGeometry(r, t, 8, 48);
 
 function model(kind) {
   const g = new THREE.Group(), m = mat(types[kind].c);
   if (kind === 'chaser') {
-    part(g, new THREE.IcosahedronGeometry(.4), m, 0, .55);
+    part(g, new THREE.IcosahedronGeometry(.42), m, 0, .6);
     for (const s of [-1, 1]) {
-      part(g, Cone(.1, .4), dark, s * .28, .95, 0, 0, 0, -s * .5);
-      part(g, Ball(.08), eye, s * .15, .65, .36);
-      part(g, Box(.12, .3, .12), dark, s * .22, .15);
+      part(g, Cone(.1, .5), dark, s * .3, 1, 0, 0, 0, -s * .6);
+      part(g, Ball(.08), eye, s * .15, .7, .38);
+      part(g, Box(.12, .35, .12), dark, s * .25, .18, 0, 0, 0, s * .3);
     }
   } else if (kind === 'fast') {
-    part(g, Cone(.22, .8), m, 0, .7, 0, Math.PI / 2);
-    for (const s of [-1, 1]) part(g, Box(.6, .05, .25), m, s * .35, .7, -.2, 0, s * .4);
-    part(g, Ball(.1), eye, 0, .82, .1);
+    part(g, Cone(.24, .95), m, 0, .7, 0, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      part(g, Box(.65, .05, .25), m, s * .38, .7, -.2, 0, s * .5);
+      part(g, Cyl(.08, .4), eye, s * .2, .7, -.5, Math.PI / 2);
+    }
+    part(g, Ball(.11), eye, 0, .85, .1);
   } else if (kind === 'tank') {
     part(g, Box(1.1, .7, 1), m, 0, .75);
-    part(g, Box(.6, .4, .6), dark, 0, 1.3);
-    part(g, Box(.4, .1, .05), eye, 0, 1.32, .32);
+    part(g, Box(.65, .45, .65), dark, 0, 1.32);
+    part(g, Box(.45, .1, .05), eye, 0, 1.35, .34);
     for (const s of [-1, 1]) {
-      part(g, Box(.3, .45, 1.3), dark, s * .7, .25);
-      part(g, Ball(.3), m, s * .7, 1.05);
+      part(g, Box(.35, .45, 1.35), dark, s * .72, .25);
+      part(g, Ball(.32), m, s * .72, 1.05);
+      part(g, Cyl(.1, .7), dark, s * .72, 1.05, .4, Math.PI / 2);
     }
   } else if (kind === 'gunner') {
     part(g, Cone(.55, .5), dark, 0, .25);
-    part(g, Cyl(.35, .5), m, 0, .75);
-    part(g, Cyl(.12, .8), dark, 0, .8, .5, Math.PI / 2);
-    part(g, Ball(.2), eye, 0, 1.1);
+    part(g, Cyl(.36, .5), m, 0, .75);
+    part(g, Cyl(.13, .9), dark, 0, .8, .5, Math.PI / 2);
+    part(g, Ball(.22), eye, 0, 1.15);
+    part(g, Torus(.55, .05), m, 0, .75, 0, Math.PI / 2);
   } else {
     part(g, new THREE.DodecahedronGeometry(1.1), m, 0, 1.6);
     for (const s of [-1, 1]) {
-      part(g, Cone(.25, 1.1), eye, s * .8, 2.8, 0, 0, 0, -s * .6);
+      part(g, Cone(.25, 1.2), eye, s * .8, 2.8, 0, 0, 0, -s * .6);
       part(g, Ball(.18), eye, s * .4, 1.85, .95);
-      part(g, Box(.45, 1.3, .45), dark, s * 1.45, 1.1);
-      part(g, Ball(.4), m, s * 1.45, .45);
+      part(g, Box(.45, 1.3, .45), dark, s * 1.5, 1.1);
+      part(g, Ball(.42), m, s * 1.5, .45);
     }
-    g.userData.ring = part(g, new THREE.TorusGeometry(1.8, .09, 8, 40), m, 0, 1.6, 0, Math.PI / 2);
+    part(g, Torus(1.85, .09), m, 0, 1.6, 0, Math.PI / 2).name = 'ring';
   }
   return g;
 }
+const protos = {};
+for (const k in types) protos[k] = model(k);
 
-// Kahraman: önce basit model, robot yüklenirse onunla değiştir
-const hero = new THREE.Group();
-const simple = new THREE.Group();
+// ---------- Kahraman ----------
+const hero = new THREE.Group(), body = new THREE.Group(), simple = new THREE.Group();
 part(simple, new THREE.CapsuleGeometry(.35, .6), mat(0x00ffff, .5), 0, .75);
-part(simple, Box(.4, .12, .1), eye, 0, 1.05, .33);
-hero.add(simple);
+body.add(simple);
+hero.add(body);
+const gun = new THREE.Group();
+part(gun, Box(.18, .2, .8), dark, 0, 0, .2);
+const gunGlow = mat(0x00ffff, 2);
+part(gun, Box(.2, .06, .5), gunGlow, 0, .13, .25);
+gun.position.set(.45, .9, .2);
+hero.add(gun);
 scene.add(hero);
-const aura = part(scene, new THREE.TorusGeometry(.65, .04, 8, 32), mat(0x00ffff, 2), 0, .05, 0, Math.PI / 2);
-
-let mixer, anims = {}, current;
-function animate(name) {
-  if (!mixer || current === name) return;
-  anims[current]?.fadeOut(.2);
-  anims[name].reset().fadeIn(.2).play();
+const aura = part(scene, Torus(.75, .04), mat(0x00ffff, 2), 0, .05, 0, Math.PI / 2);
+const laser = part(scene, Box(.03, .02, 1), new THREE.MeshBasicMaterial({ color:0x00ffff, transparent:true, opacity:.35 }));
+let mixer, anims = {}, current, robot, heroColor = 0x00ffff;
+function paint() {
+  robot?.traverse(o => { if (o.isMesh && o.material.name === 'Main') o.material.color.set(heroColor); });
+}
+function animate(name, once = false) {
+  if (!mixer || current === name || !anims[name]) return;
+  anims[current]?.fadeOut(.15);
+  const a = anims[name].reset();
+  a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat);
+  a.clampWhenFinished = once;
+  a.fadeIn(.15).play();
   current = name;
 }
 new GLTFLoader().load('https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb', file => {
-  const robot = file.scene;
-  robot.scale.setScalar(.4);
+  robot = file.scene;
+  robot.scale.setScalar(.42);
   robot.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  hero.remove(simple);
-  hero.add(robot);
+  body.remove(simple);
+  body.add(robot);
   mixer = new THREE.AnimationMixer(robot);
   file.animations.forEach(a => anims[a.name] = mixer.clipAction(a));
+  paint();
   animate('Idle');
 });
 
-const blades = Array.from({ length:12 }, () => part(scene, new THREE.OctahedronGeometry(.3), mat(0xff00ff, 1)));
-
-// Çok sayıdaki nesneler için hızlı havuzlar
+// ---------- Efekt havuzları ----------
 const dummy = new THREE.Object3D(), tint = new THREE.Color();
-function pool(geo, color, max) {
-  const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color }), max);
+function pool(geo, max, opacity = 1) {
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ transparent:opacity < 1, opacity, depthWrite:opacity === 1 }), max);
+  for (let i = 0; i < max; i++) m.setColorAt(i, tint.set(0xffffff));
   m.frustumCulled = false;
   m.count = 0;
   scene.add(m);
   return m;
 }
-const shotPool = pool(Ball(.13), 0xffffff, 300);
-const badPool = pool(Ball(.18), 0xff2222, 500);
-const gemPool = pool(new THREE.OctahedronGeometry(.22), 0x3bb8ff, 600);
-const partPool = pool(Box(.14, .14, .14), 0xffffff, 700);
+const shotPool = pool(Box(.12, .12, 1), 500);
+const badPool = pool(Ball(.2), 500);
+const gemPool = pool(new THREE.OctahedronGeometry(.22), 600);
+const partPool = pool(Box(.13, .13, .13), 900);
+const ghostPool = pool(new THREE.CapsuleGeometry(.3, .7), 30, .25);
+const blades = Array.from({ length:12 }, () => part(scene, new THREE.OctahedronGeometry(.32), mat(0xff00ff, 1.2)));
 
-function fill(mesh, list, place) {
+function fill(mesh, list, color, place) {
   mesh.count = Math.min(list.length, mesh.instanceMatrix.count);
   for (let i = 0; i < mesh.count; i++) {
-    dummy.scale.setScalar(1);
+    dummy.scale.set(1, 1, 1);
     dummy.rotation.set(0, 0, 0);
-    place(list[i], i);
+    place(list[i]);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
+    mesh.setColorAt(i, tint.set(color(list[i])));
   }
   mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
 }
 
-// ---------- Oyun durumu ----------
-let p, foes = [], shots = [], bad = [], gems = [], parts = [];
-let time, score, combo, comboT, spawnT, bossN, shake = 0, state = 'menu';
+const rings = [], ringGeo = Torus(1, .04);
+function shockwave(x, y, color, size, life = .4) {
+  const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent:true }));
+  m.rotation.x = Math.PI / 2;
+  m.position.set(x * S, .2, y * S);
+  scene.add(m);
+  rings.push({ m, size, life, t:0 });
+}
+
+// ---------- Veriler ----------
+const classes = [
+  { name:'⚡ İzci', info:'Çok hızlı, 3 atılma, az can', hp:4, speed:255, dashes:3, dmg:.9, c:0x00ffff },
+  { name:'🎖️ Asker', info:'Dengeli', hp:6, speed:220, dashes:2, dmg:1.1, c:0xffaa00 },
+  { name:'🛡️ Muhafız', info:'Dayanıklı ve güçlü, yavaş', hp:9, speed:185, dashes:1, dmg:1.3, c:0x66ff66 }
+];
+const weapons = [
+  { name:'Tüfek',   rate:.15, dmg:9,  n:1, spread:.07, speed:800,  life:.8, pierce:0,  knock:60,  kick:.04, c:0x66ffff, f:600 },
+  { name:'Pompalı', rate:.7,  dmg:9,  n:7, spread:.55, speed:680,  life:.36, pierce:0, knock:170, kick:.2,  c:0xffaa33, f:150 },
+  { name:'Ray',     rate:.95, dmg:60, n:1, spread:0,   speed:1600, life:.5, pierce:99, knock:220, kick:.35, c:0xff55ff, f:900 }
+];
+
+let p, foes = [], shots = [], bad = [], gems = [], parts = [], texts = [], ghosts = [];
+let time, score, combo, comboT, spawnT, bossN, shake = 0, freeze = 0, state = 'menu';
 let best = 0;
-try { best = +localStorage.getItem('neon3dBest') || 0; } catch {}
+try { best = +localStorage.getItem('neonProBest') || 0; } catch {}
 
 let ac;
 function beep(f, len = .08, type = 'square', vol = .04) {
   if (!ac) return;
-  const o = ac.createOscillator(), a = ac.createGain();
-  o.type = type; o.frequency.value = f;
-  a.gain.setValueAtTime(vol, ac.currentTime);
-  a.gain.exponentialRampToValueAtTime(.001, ac.currentTime + len);
+  const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime;
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.exponentialRampToValueAtTime(f / 3, t + len);
+  a.gain.setValueAtTime(vol, t);
+  a.gain.exponentialRampToValueAtTime(.001, t + len);
   o.connect(a).connect(ac.destination);
-  o.start(); o.stop(ac.currentTime + len);
+  o.start(); o.stop(t + len);
 }
 
 // ---------- Kontroller ----------
-let stick = null;
+let moveS = null, aimS = null, mouse = null;
 const keys = {};
-function showStick() {
-  $('joy').style.display = $('knob').style.display = stick ? 'block' : 'none';
-  if (!stick) return;
-  $('joy').style.left = stick.x + 'px'; $('joy').style.top = stick.y + 'px';
-  $('knob').style.left = stick.x + stick.dx * 50 + 'px'; $('knob').style.top = stick.y + stick.dy * 50 + 'px';
-}
 renderer.domElement.onpointerdown = e => {
-  if (!stick && state === 'play') stick = { id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0 };
-  showStick();
+  if (state !== 'play') return;
+  if (e.pointerType === 'mouse') return;
+  const s = { id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0 };
+  if (e.clientX < innerWidth / 2) moveS ||= s; else aimS ||= s;
 };
 addEventListener('pointermove', e => {
-  if (!stick || e.pointerId !== stick.id) return;
-  const dx = (e.clientX - stick.x) / 50, dy = (e.clientY - stick.y) / 50;
-  const l = Math.max(1, Math.hypot(dx, dy));
-  stick.dx = dx / l; stick.dy = dy / l;
-  showStick();
+  if (e.pointerType === 'mouse') mouse = { x:e.clientX, y:e.clientY };
+  for (const s of [moveS, aimS]) {
+    if (!s || s.id !== e.pointerId) continue;
+    const dx = (e.clientX - s.x) / 50, dy = (e.clientY - s.y) / 50;
+    const l = Math.max(1, Math.hypot(dx, dy));
+    s.dx = dx / l; s.dy = dy / l;
+  }
 });
-const release = e => { if (stick && e.pointerId === stick.id) { stick = null; showStick(); } };
+function release(e) {
+  if (moveS?.id === e.pointerId) moveS = null;
+  if (aimS?.id === e.pointerId) aimS = null;
+}
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') dash(); });
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'Space') dash();
+  if (e.code === 'KeyQ') swap();
+  if (e.code === 'KeyE') ult();
+});
 addEventListener('keyup', e => keys[e.code] = false);
-$('dash').onpointerdown = e => { e.preventDefault(); dash(); };
+for (const [id, fn] of [['dash', dash], ['swap', swap], ['ult', ult]])
+  $(id).onpointerdown = e => { e.preventDefault(); fn(); };
 
 function dash() {
-  if (state !== 'play' || p.cd > 0) return;
-  p.dash = .18; p.inv = .35; p.cd = p.dashCd;
-  beep(180, .2, 'sawtooth', .08);
+  if (state !== 'play' || p.charges < 1) return;
+  p.charges--; p.dash = .17; p.inv = Math.max(p.inv, .35);
+  shockwave(p.x, p.y, heroColor, 2, .25);
+  beep(500, .2, 'sawtooth', .07);
+}
+function swap() {
+  if (state !== 'play') return;
+  p.w = (p.w + 1) % weapons.length;
+  p.fire = .2;
+  gunGlow.color.set(weapons[p.w].c);
+  gunGlow.emissive.set(weapons[p.w].c);
+  say(p.x, p.y, weapons[p.w].name, '#fff');
+  beep(900, .08, 'triangle', .08);
+}
+function ult() {
+  if (state !== 'play' || p.energy < 100) return;
+  p.energy = 0; p.inv = 1.2; p.jump = .7;
+  bad = [];
+  for (let i = 0; i < 3; i++) shockwave(p.x, p.y, heroColor, 15 - i * 3, .5 + i * .15);
+  for (const f of foes)
+    if (Math.hypot(f.x - p.x, f.y - p.y) < 450) hit(f, 150 * p.dmg, p.x, p.y, 500, true);
+  p.energy = 0;
+  shake = 1.5; freeze = .12;
+  beep(300, .8, 'sawtooth', .18);
 }
 
-// ---------- Menü ve güçler ----------
-const ups = [
-  ['⚡ Hızlı Ateş', 'Atış hızı artar', () => p.rate *= .83],
-  ['💥 Güçlü Mermi', 'Hasar +%35', () => p.dmg *= 1.35],
-  ['🔱 Çoklu Atış', '+1 mermi', () => p.multi++],
-  ['🎯 Delici', 'Mermi +1 düşman deler', () => p.pierce++],
-  ['👟 Çeviklik', 'Hız +%12', () => p.speed *= 1.12],
-  ['🧲 Mıknatıs', 'Toplama alanı +%50', () => p.magnet *= 1.5],
-  ['❤️ Onarım', '+1 azami can, canı doldur', () => { p.max++; p.hp = p.max; }],
-  ['💨 Seri Atılma', 'Bekleme süresi -%25', () => p.dashCd *= .75],
-  ['🛰️ Uydu', 'Etrafında dönen bıçak', () => p.orbs++]
-];
+// ---------- Menüler ----------
 function menu(title, choices) {
   const m = $('menu');
   m.innerHTML = title;
   m.style.display = 'flex';
-  stick = null; showStick();
+  moveS = aimS = null;
   for (const [html, fn] of choices) {
     const b = document.createElement('button');
     b.innerHTML = html;
@@ -274,151 +347,253 @@ function menu(title, choices) {
 }
 const resume = () => { $('menu').style.display = 'none'; state = 'play'; };
 
+function home() {
+  menu(`<h1>⚡ NEON KUŞATMA PRO</h1><p>Sınıfını seç. 5 dakika dayan!<br>Rekor: ${best}</p>`, [
+    ...classes.map(c => [`<b>${c.name}</b><br><small>${c.info}</small>`, () => start(c)]),
+    [`⚙️ Grafik: ${high ? 'Yüksek' : 'Düşük'}`, () => {
+      high = !high;
+      renderer.shadowMap.enabled = high;
+      sun.castShadow = high;
+      resize(); home();
+    }]
+  ]);
+}
+
+const ups = [
+  ['⚡ Hızlı Ateş', 'Atış hızı artar', () => p.rateM *= .84],
+  ['💥 Güç', 'Hasar +%30', () => p.dmg *= 1.3],
+  ['🔱 Çoklu Atış', '+1 mermi', () => p.multi++],
+  ['🎯 Delici', '+1 düşman deler', () => p.pierce++],
+  ['🍀 Keskin Göz', 'Kritik şansı +%12', () => p.crit += .12],
+  ['👟 Çeviklik', 'Hız +%10', () => p.speed *= 1.1],
+  ['🧲 Mıknatıs', 'Toplama alanı büyür', () => p.magnet *= 1.5],
+  ['❤️ Onarım', '+1 can ve tam iyileşme', () => { p.max++; p.hp = p.max; }],
+  ['💨 Ek Atılma', '+1 atılma hakkı', () => p.dashes++],
+  ['🛰️ Uydu', 'Dönen bıçak', () => p.orbs++]
+];
 function levelUp() {
   state = 'pause';
-  p.xp -= p.need; p.level++; p.need = Math.ceil(p.need * 1.3) + 2;
-  beep(880, .3, 'triangle', .1);
+  p.xp -= p.need; p.level++; p.need = Math.ceil(p.need * 1.25) + 3;
+  beep(1200, .4, 'triangle', .1);
   const picks = [...ups].sort(() => Math.random() - .5).slice(0, 3);
   menu(`<h2>Seviye ${p.level}!</h2>`, picks.map(([n, d, f]) => [`<b>${n}</b><br><small>${d}</small>`, () => { f(); resume(); }]));
 }
 
-function start() {
-  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+function start(c) {
+  ac ||= new (window.AudioContext || window.webkitAudioContext)();
   ac.resume();
   foes.forEach(f => scene.remove(f.mesh));
-  p = { x:0, y:0, hp:4, max:4, speed:190, rate:.45, fire:0, dmg:10, multi:1, pierce:0, magnet:70, xp:0, need:5, level:1, cd:0, dashCd:2.5, dash:0, inv:0, orbs:0, fx:0, fy:1, moving:false };
-  foes = []; shots = []; bad = []; gems = []; parts = [];
-  time = score = combo = comboT = spawnT = shake = 0;
+  p = { x:0, y:0, vx:0, vy:0, hp:c.hp, max:c.hp, speed:c.speed, dashes:c.dashes, charges:c.dashes, recharge:0, dmg:c.dmg,
+        rateM:1, fire:0, multi:0, pierce:0, crit:.08, magnet:80, xp:0, need:6, level:1, dash:0, inv:1, orbs:0,
+        energy:0, w:0, ax:0, ay:1, recoil:0, flash:0, jump:0, lean:0, ghost:0 };
+  foes = []; shots = []; bad = []; gems = []; parts = []; texts = []; ghosts = [];
+  time = score = combo = comboT = spawnT = shake = freeze = 0;
   bossN = 1;
+  heroColor = c.c;
+  paint();
+  aura.material.color.set(c.c); aura.material.emissive.set(c.c);
+  gunGlow.color.set(weapons[0].c); gunGlow.emissive.set(weapons[0].c);
+  current = null; mixer?.stopAllAction();
   resume();
 }
 
-// ---------- Düşmanlar ----------
-const types = {
-  chaser: { r:13, hp:20, v:75, c:0xff3b6b, xp:1 },
-  fast:   { r:11, hp:12, v:135, c:0xffd23b, xp:1 },
-  tank:   { r:24, hp:90, v:45, c:0xa45bff, xp:4 },
-  gunner: { r:16, hp:35, v:60, c:0x3bff8a, xp:2 },
-  boss:   { r:52, hp:600, v:50, c:0xff5500, xp:25 }
-};
-const protos = {};
-for (const k in types) protos[k] = model(k);
-
+// ---------- Savaş ----------
+function say(x, y, text, color, size = 16) {
+  texts.push({ x, y, text, color, size, t:.7 });
+}
+function burst(x, y, c, n = 10, power = 300) {
+  for (let i = 0; i < n; i++)
+    parts.push({ x, y, c, h:20, vx:(Math.random() - .5) * power, vy:(Math.random() - .5) * power, vh:Math.random() * 180, t:.6 });
+}
 function spawn(kind) {
   const t = types[kind], a = Math.random() * 7, d = 650;
-  const hp = t.hp * (1 + time / 150) * (kind === 'boss' ? bossN : 1);
+  const hp = t.hp * (1 + time / 130) * (kind === 'boss' ? bossN : 1);
   const mesh = protos[kind].clone();
+  mesh.traverse(o => { if (o.isMesh) o.userData.base = o.material; });
   scene.add(mesh);
-  foes.push({ ...t, kind, mesh, hp, max:hp, x:p.x + Math.cos(a) * d, y:p.y + Math.sin(a) * d, cool:2, flash:0, orbHit:0, dashHit:0 });
+  foes.push({ ...t, kind, mesh, hp, max:hp, x:p.x + Math.cos(a) * d, y:p.y + Math.sin(a) * d, kx:0, ky:0, cool:1.5 + Math.random(), wind:0, rush:0, flash:0, orbHit:0, dashHit:0 });
 }
-function burst(x, y, c, n = 10) {
-  for (let i = 0; i < n; i++)
-    parts.push({ x, y, c, h:20, vx:(Math.random() - .5) * 260, vy:(Math.random() - .5) * 260, vh:Math.random() * 150, t:.6 });
-}
-function hit(f, dmg) {
+function hit(f, dmg, fromX, fromY, knock, isUlt = false) {
   if (f.hp <= 0) return;
-  f.hp -= dmg; f.flash = .1;
+  const crit = Math.random() < p.crit;
+  if (crit) dmg *= 2.2;
+  f.hp -= dmg; f.flash = .07;
+  const dx = f.x - fromX, dy = f.y - fromY, d = Math.hypot(dx, dy) || 1;
+  const weight = f.kind === 'boss' ? .1 : f.kind === 'tank' ? .35 : 1;
+  f.kx += dx / d * knock * weight; f.ky += dy / d * knock * weight;
+  say(f.x, f.y, Math.round(dmg), crit ? '#ffe033' : '#fff', crit ? 24 : 14);
+  burst(f.x, f.y, f.c, 3, 180);
   if (f.hp > 0) return;
   scene.remove(f.mesh);
   combo++; comboT = 2.5;
   score += f.xp * 10 * (1 + Math.floor(combo / 10));
+  if (!isUlt) p.energy = Math.min(100, p.energy + f.xp * 2.5);
   gems.push({ x:f.x, y:f.y, v:f.xp });
-  burst(f.x, f.y, f.c, f.kind === 'boss' ? 100 : 12);
-  beep(120 + Math.random() * 80);
-  if (f.kind === 'boss') shake = 1.2;
+  burst(f.x, f.y, f.c, f.kind === 'boss' ? 150 : 18);
+  shockwave(f.x, f.y, f.c, f.r / 8);
+  beep(200, .15, 'sawtooth', .05);
+  if (f.kind === 'boss') { shake = 1.5; freeze = .2; p.hp = Math.min(p.max, p.hp + 2); }
 }
-function hurt() {
+function hurt(fromX, fromY) {
   if (p.inv > 0) return;
-  p.hp--; p.inv = 1; shake = .7; combo = 0;
-  burst(p.x, p.y, 0x00ffff, 25);
-  beep(70, .35, 'sawtooth', .12);
+  p.hp--; p.inv = 1; shake = .8; combo = 0; freeze = .08;
+  const dx = p.x - fromX, dy = p.y - fromY, d = Math.hypot(dx, dy) || 1;
+  p.vx = dx / d * 500; p.vy = dy / d * 500;
+  burst(p.x, p.y, heroColor, 30);
+  shockwave(p.x, p.y, 0xff0033, 4);
+  beep(160, .4, 'sawtooth', .15);
 }
 function end(win) {
   state = 'over';
   const record = score > best;
-  if (record) { best = score; try { localStorage.setItem('neon3dBest', best); } catch {} }
-  menu(`<h1>${win ? '🏆 Kazandın!' : '💀 Oyun Bitti'}</h1><p>Skor: ${score}<br>Rekor: ${best}${record ? ' 🎉' : ''}</p>`, [['🔄 Tekrar Oyna', start]]);
+  if (record) { best = score; try { localStorage.setItem('neonProBest', best); } catch {} }
+  setTimeout(() => menu(`<h1>${win ? '🏆 Kazandın!' : '💀 Oyun Bitti'}</h1><p>Skor: ${score}<br>Rekor: ${best}${record ? ' 🎉' : ''}</p>`, [['🔄 Ana Menü', home]]), 1500);
+}
+
+function aimPoint() {
+  const ray = new THREE.Raycaster(), hitAt = new THREE.Vector3();
+  ray.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2), camera);
+  return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.8), hitAt) && { x:hitAt.x / S, y:hitAt.z / S };
+}
+
+function shoot(dt) {
+  const w = weapons[p.w];
+  let target = null, near = 460;
+  for (const f of foes) {
+    const d = Math.hypot(f.x - p.x, f.y - p.y);
+    if (d < near) { near = d; target = f; }
+  }
+  let ax = 0, ay = 0, firing = false;
+  if (aimS && Math.hypot(aimS.dx, aimS.dy) > .25) { ax = aimS.dx; ay = aimS.dy; firing = true; }
+  else {
+    const m = mouse && aimPoint();
+    if (m) { ax = m.x - p.x; ay = m.y - p.y; firing = true; }
+    else if (target) { ax = target.x - p.x; ay = target.y - p.y; firing = true; }
+    else if (Math.hypot(p.vx, p.vy) > 30) { ax = p.vx; ay = p.vy; }
+  }
+  const l = Math.hypot(ax, ay);
+  if (l) { p.ax = ax / l; p.ay = ay / l; }
+  if (!firing || p.fire > 0) return;
+
+  p.fire = w.rate * p.rateM;
+  p.recoil = w.kick; p.flash = .06;
+  shake = Math.max(shake, w.kick);
+  p.vx -= p.ax * w.kick * 350; p.vy -= p.ay * w.kick * 350;
+  const n = w.n + p.multi, base = Math.atan2(p.ay, p.ax);
+  for (let i = 0; i < n; i++) {
+    const fan = n > 1 ? (i / (n - 1) - .5) * Math.max(w.spread, n * .09) : 0;
+    const a = base + fan + (Math.random() - .5) * w.spread * .5;
+    shots.push({ x:p.x + p.ax * 20, y:p.y + p.ay * 20, vx:Math.cos(a) * w.speed, vy:Math.sin(a) * w.speed,
+      t:w.life, dmg:w.dmg * p.dmg, knock:w.knock, c:w.c, left:w.pierce + p.pierce + 1, seen:new Set() });
+  }
+  beep(w.f, .07, 'square', .025);
 }
 
 // ---------- Güncelleme ----------
 function update(dt) {
   time += dt;
-  let mx = stick ? stick.dx : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  let my = stick ? stick.dy : (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  let mx = moveS ? moveS.dx : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let my = moveS ? moveS.dy : (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   const ml = Math.hypot(mx, my);
-  p.moving = ml > .1;
-  if (p.moving) { p.fx = mx / ml; p.fy = my / ml; }
   if (ml > 1) { mx /= ml; my /= ml; }
-  if (p.dash > 0) { p.dash -= dt; p.x += p.fx * 750 * dt; p.y += p.fy * 750 * dt; burst(p.x, p.y, 0x00ffff, 2); }
-  else { p.x += mx * p.speed * dt; p.y += my * p.speed * dt; }
-  p.cd -= dt; p.inv -= dt; p.fire -= dt;
+
+  // İvmeli hareket
+  const k = Math.min(1, dt * 11);
+  p.vx += (mx * p.speed - p.vx) * k;
+  p.vy += (my * p.speed - p.vy) * k;
+  if (p.dash > 0) {
+    p.dash -= dt;
+    const dx = ml > .1 ? mx / Math.hypot(mx, my) : p.ax, dy = ml > .1 ? my / Math.hypot(mx, my) : p.ay;
+    p.vx = dx * 850; p.vy = dy * 850;
+    p.ghost -= dt;
+    if (p.ghost <= 0) { p.ghost = .02; ghosts.push({ x:p.x, y:p.y, t:.25 }); }
+  }
+  p.x += p.vx * dt; p.y += p.vy * dt;
+
+  if (p.charges < p.dashes) {
+    p.recharge += dt;
+    if (p.recharge > 2.2) { p.charges++; p.recharge = 0; }
+  }
+  p.inv -= dt; p.fire -= dt; p.flash -= dt; p.jump -= dt;
+  p.recoil *= Math.exp(-12 * dt);
   comboT -= dt; if (comboT <= 0) combo = 0;
 
   spawnT -= dt;
-  if (spawnT <= 0 && foes.length < 80) {
-    spawnT = Math.max(.25, 1.1 - time / 300);
+  if (spawnT <= 0 && foes.length < 70) {
+    spawnT = Math.max(.22, 1 - time / 300);
     const r = Math.random();
-    spawn(time > 90 && r < .12 ? 'tank' : time > 60 && r < .27 ? 'gunner' : time > 30 && r < .5 ? 'fast' : 'chaser');
+    spawn(time > 80 && r < .12 ? 'tank' : time > 45 && r < .3 ? 'gunner' : time > 20 && r < .52 ? 'fast' : 'chaser');
   }
-  if (bossN <= 4 && time > bossN * 60) { spawn('boss'); bossN++; beep(55, 1, 'sawtooth', .15); }
+  if (bossN <= 4 && time > bossN * 60) { spawn('boss'); bossN++; say(p.x, p.y, '⚠️ BOSS', '#f73', 30); beep(120, 1, 'sawtooth', .15); }
 
-  let near = null, nd = 420;
+  shoot(dt);
+
   for (const f of foes) {
     const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy) || 1;
-    if (d < nd) { nd = d; near = f; }
-    const go = f.kind === 'gunner' && d < 220 ? 0 : 1;
-    f.x += dx / d * f.v * go * dt; f.y += dy / d * f.v * go * dt;
     f.flash -= dt; f.orbHit -= dt; f.dashHit -= dt; f.cool -= dt;
+    let speed = f.v;
+    if (f.kind === 'gunner' && d < 230) speed = d < 150 ? -f.v : 0;
+    let ux = dx / d, uy = dy / d;
+    // Avcı: kısa bir uyarıdan sonra hamle yapar
+    if (f.kind === 'fast') {
+      if (f.cool <= 0 && d < 250 && f.wind <= 0 && f.rush <= 0) f.wind = .45;
+      if (f.wind > 0) {
+        f.wind -= dt; speed = 0; f.lx = ux; f.ly = uy;
+        if (f.wind <= 0) { f.rush = .45; f.cool = 2.5; }
+      } else if (f.rush > 0) { f.rush -= dt; speed = 520; ux = f.lx; uy = f.ly; }
+    }
+    f.x += (ux * speed + f.kx) * dt; f.y += (uy * speed + f.ky) * dt;
+    f.kx *= Math.exp(-9 * dt); f.ky *= Math.exp(-9 * dt);
+    for (const o of foes) {
+      if (o === f) continue;
+      const sx = f.x - o.x, sy = f.y - o.y, sd = Math.hypot(sx, sy), min = (f.r + o.r) * .85;
+      if (sd > 0 && sd < min) { f.x += sx / sd * (min - sd) * .2; f.y += sy / sd * (min - sd) * .2; }
+    }
     if ((f.kind === 'gunner' || f.kind === 'boss') && f.cool <= 0 && d < 500) {
-      const n = f.kind === 'boss' ? 12 : 1;
+      const n = f.kind === 'boss' ? 16 : 1;
       for (let i = 0; i < n; i++) {
         const a = Math.atan2(dy, dx) + i * Math.PI * 2 / n;
-        bad.push({ x:f.x, y:f.y, vx:Math.cos(a) * 170, vy:Math.sin(a) * 170, t:4 });
+        bad.push({ x:f.x, y:f.y, vx:Math.cos(a) * 190, vy:Math.sin(a) * 190, t:4 });
       }
-      f.cool = 2.4;
+      f.cool = f.kind === 'boss' ? 2 : 2.3;
     }
     if (d < f.r + 11) {
-      if (p.dash > 0) { if (f.dashHit <= 0) { f.dashHit = .3; hit(f, p.dmg * 3); } }
-      else hurt();
+      if (p.dash > 0) { if (f.dashHit <= 0) { f.dashHit = .3; hit(f, 35 * p.dmg, p.x, p.y, 350); } }
+      else if (f.hp > 0) hurt(f.x, f.y);
     }
     for (let i = 0; i < p.orbs; i++) {
       const a = time * 3 + i * Math.PI * 2 / p.orbs;
-      if (f.orbHit <= 0 && Math.hypot(p.x + Math.cos(a) * 60 - f.x, p.y + Math.sin(a) * 60 - f.y) < f.r + 9) {
-        f.orbHit = .4; hit(f, p.dmg);
+      if (f.orbHit <= 0 && Math.hypot(p.x + Math.cos(a) * 65 - f.x, p.y + Math.sin(a) * 65 - f.y) < f.r + 10) {
+        f.orbHit = .4; hit(f, 14 * p.dmg, p.x, p.y, 150);
       }
     }
   }
 
-  if (near && p.fire <= 0) {
-    p.fire = p.rate;
-    const base = Math.atan2(near.y - p.y, near.x - p.x);
-    for (let i = 0; i < p.multi; i++) {
-      const a = base + (i - (p.multi - 1) / 2) * .18;
-      shots.push({ x:p.x, y:p.y, vx:Math.cos(a) * 520, vy:Math.sin(a) * 520, t:1, left:p.pierce + 1, seen:new Set() });
-    }
-    beep(520, .04, 'square', .015);
-  }
-
-  for (const list of [shots, bad, parts])
-    for (const s of list) { s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; }
-  for (const q of parts) { q.h = Math.max(2, q.h + q.vh * dt); q.vh -= 400 * dt; }
-  for (const s of shots)
-    for (const f of foes)
-      if (s.left > 0 && f.hp > 0 && !s.seen.has(f) && Math.hypot(s.x - f.x, s.y - f.y) < f.r + 5) {
-        s.seen.add(f); s.left--; hit(f, p.dmg);
+  for (const s of shots) {
+    const ox = s.x, oy = s.y;
+    s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt;
+    const sx = s.x - ox, sy = s.y - oy, len = sx * sx + sy * sy || 1;
+    for (const f of foes) {
+      if (s.left <= 0 || f.hp <= 0 || s.seen.has(f)) continue;
+      const u = Math.max(0, Math.min(1, ((f.x - ox) * sx + (f.y - oy) * sy) / len));
+      if (Math.hypot(ox + sx * u - f.x, oy + sy * u - f.y) < f.r + 6) {
+        s.seen.add(f); s.left--; hit(f, s.dmg, ox, oy, s.knock);
       }
-  for (const b of bad)
-    if (p.inv <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < 15) { b.t = 0; hurt(); }
+    }
+  }
+  for (const b of bad) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.t -= dt;
+    if (p.inv <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < 15) { b.t = 0; hurt(b.x, b.y); }
+  }
   for (const x of gems) {
     const dx = p.x - x.x, dy = p.y - x.y, d = Math.hypot(dx, dy) || 1;
-    if (d < p.magnet) { x.x += dx / d * 420 * dt; x.y += dy / d * 420 * dt; }
-    if (d < 18) { p.xp += x.v; x.got = true; beep(1200, .04, 'sine'); }
+    if (d < p.magnet) { x.x += dx / d * 500 * dt; x.y += dy / d * 500 * dt; }
+    if (d < 20) { p.xp += x.v; x.got = true; beep(1600, .05, 'sine'); }
   }
 
   foes = foes.filter(f => f.hp > 0);
   shots = shots.filter(s => s.t > 0 && s.left > 0);
   bad = bad.filter(b => b.t > 0);
-  parts = parts.filter(q => q.t > 0);
   gems = gems.filter(x => !x.got);
 
   if (p.hp <= 0) end(false);
@@ -426,28 +601,76 @@ function update(dt) {
   else if (p.xp >= p.need) levelUp();
 }
 
+function effects(dt) {
+  for (const q of parts) {
+    q.x += q.vx * dt; q.y += q.vy * dt; q.t -= dt;
+    q.h = Math.max(2, q.h + q.vh * dt); q.vh -= 450 * dt;
+  }
+  for (const q of texts) q.t -= dt;
+  for (const q of ghosts) q.t -= dt;
+  parts = parts.filter(q => q.t > 0).slice(-900);
+  texts = texts.filter(q => q.t > 0).slice(-50);
+  ghosts = ghosts.filter(q => q.t > 0);
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.t += dt;
+    const q = r.t / r.life;
+    r.m.scale.setScalar(.2 + r.size * q);
+    r.m.material.opacity = Math.max(0, 1 - q);
+    if (q >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); }
+  }
+}
+
 // ---------- Çizim ----------
+const v = new THREE.Vector3();
+function project(x, y, h) {
+  v.set(x * S, h, y * S).project(camera);
+  return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+}
+
 function draw(dt) {
   const px = p ? p.x * S : 0, pz = p ? p.y * S : 0;
   const sx = (Math.random() - .5) * shake, sz = (Math.random() - .5) * shake;
-  camera.position.set(px + sx, 16 * zoom, pz + 12 * zoom + sz);
-  camera.lookAt(px + sx, 0, pz + sz);
+  const lx = p ? p.ax * 1.5 : 0, lz = p ? p.ay * 1.5 : 0;
+  camera.position.x += (px + lx - camera.position.x) * .12;
+  camera.position.z += (pz + lz + 12 * zoom - camera.position.z) * .12;
+  camera.position.y = 16 * zoom;
+  camera.lookAt(camera.position.x + sx, 0, camera.position.z - 12 * zoom + sz);
   sun.position.set(px + 8, 18, pz + 6);
   sun.target.position.set(px, 0, pz);
   grid.position.set(Math.round(px / 2) * 2, .01, Math.round(pz / 2) * 2);
   floor.position.set(px, 0, pz);
+  stars.position.set(Math.round(px / 70) * 70, 0, Math.round(pz / 70) * 70);
   hero.position.set(px, 0, pz);
   aura.position.set(px, .05, pz);
-  if (mixer) mixer.update(state === 'pause' ? 0 : dt);
+  mixer?.update(state === 'pause' ? 0 : dt);
+  g2.clearRect(0, 0, fx.width, fx.height);
   if (!p) return;
 
-  hero.rotation.y = Math.atan2(p.fx, p.fy);
-  hero.visible = p.inv <= 0 || Math.floor(time * 15) % 2 === 0;
-  animate(state === 'over' && p.hp <= 0 ? 'Idle' : p.moving ? 'Running' : 'Idle');
+  const speed = Math.hypot(p.vx, p.vy);
+  const face = Math.atan2(p.ax, p.ay);
+  hero.rotation.y = face;
+  hero.visible = state === 'over' || p.inv <= 0 || Math.floor(time * 15) % 2 === 0;
+  // Gövde hareket yönüne eğilir
+  body.rotation.x = (p.vx * p.ax + p.vy * p.ay) / 1500;
+  body.rotation.z = -(p.vx * p.ay - p.vy * p.ax) / 1500;
+  gun.position.z = .2 - p.recoil * 1.5;
+  if (state === 'over' && p.hp <= 0) animate('Death', true);
+  else if (p.jump > 0) animate('Jump', true);
+  else animate(speed > 40 ? 'Running' : 'Idle');
+  if (current === 'Running') anims.Running.timeScale = .6 + speed / 300;
+
+  muzzle.position.set(px + p.ax, 1, pz + p.ay);
+  muzzle.color.set(weapons[p.w].c);
+  muzzle.intensity = p.flash > 0 ? 25 : 0;
+  laser.position.set(px + p.ax * 4, .8, pz + p.ay * 4);
+  laser.scale.z = 6;
+  laser.rotation.y = face;
+  laser.material.color.set(weapons[p.w].c);
   blades.forEach((b, i) => {
     b.visible = i < p.orbs;
     const a = time * 3 + i * Math.PI * 2 / p.orbs;
-    if (b.visible) b.position.set(px + Math.cos(a) * 2, .8, pz + Math.sin(a) * 2);
+    if (b.visible) b.position.set(px + Math.cos(a) * 2.17, .8, pz + Math.sin(a) * 2.17);
     b.rotation.y += dt * 8;
   });
 
@@ -455,37 +678,74 @@ function draw(dt) {
     const bob = f.kind === 'tank' ? 0 : Math.abs(Math.sin(time * 8 + f.max)) * .15;
     f.mesh.position.set(f.x * S, bob, f.y * S);
     f.mesh.rotation.y = Math.atan2(p.x - f.x, p.y - f.y);
-    f.mesh.scale.setScalar(f.flash > 0 ? 1.25 : 1);
-    if (f.mesh.userData.ring) f.mesh.children.at(-1).rotation.x = Math.PI / 2 + Math.sin(time * 2) * .4;
+    f.mesh.scale.setScalar(f.wind > 0 ? 1.3 + Math.sin(time * 40) * .2 : f.flash > 0 ? 1.15 : 1);
+    f.mesh.traverse(o => { if (o.isMesh) o.material = f.flash > 0 ? white : o.userData.base; });
+    const ring = f.mesh.getObjectByName('ring');
+    if (ring) ring.rotation.x = Math.PI / 2 + Math.sin(time * 2) * .4;
   }
-  fill(shotPool, shots, s => dummy.position.set(s.x * S, .8, s.y * S));
-  fill(badPool, bad, s => dummy.position.set(s.x * S, .7, s.y * S));
-  fill(gemPool, gems, x => { dummy.position.set(x.x * S, .4, x.y * S); dummy.rotation.y = time * 4; });
-  fill(partPool, parts, (q, i) => {
+  fill(shotPool, shots, s => s.c, s => {
+    dummy.position.set(s.x * S, .8, s.y * S);
+    dummy.rotation.y = Math.atan2(s.vx, s.vy);
+    dummy.scale.z = Math.hypot(s.vx, s.vy) / 700;
+  });
+  fill(badPool, bad, () => 0xff2233, s => dummy.position.set(s.x * S, .7, s.y * S));
+  fill(gemPool, gems, () => 0x3bb8ff, x => { dummy.position.set(x.x * S, .4, x.y * S); dummy.rotation.y = time * 4; });
+  fill(partPool, parts, q => q.c, q => {
     dummy.position.set(q.x * S, q.h * S, q.y * S);
-    dummy.scale.setScalar(Math.max(0, q.t) * 2);
-    partPool.setColorAt(i, tint.set(q.c));
+    dummy.scale.setScalar(q.t * 2);
+  });
+  fill(ghostPool, ghosts, () => heroColor, q => {
+    dummy.position.set(q.x * S, .7, q.y * S);
+    dummy.scale.setScalar(q.t * 4);
   });
 
+  // Hasar sayıları, can barları, joystickler
+  camera.updateMatrixWorld();
+  g2.textAlign = 'center';
+  for (const q of texts) {
+    const [x, y] = project(q.x, q.y, 1.5 + (.7 - q.t) * 2);
+    g2.globalAlpha = Math.min(1, q.t * 3);
+    g2.font = `bold ${q.size}px system-ui`;
+    g2.fillStyle = q.color;
+    g2.fillText(q.text, x, y);
+  }
+  g2.globalAlpha = 1;
+  for (const f of foes) {
+    if (f.hp >= f.max) continue;
+    const boss = f.kind === 'boss';
+    const [x, y] = project(f.x, f.y, boss ? 3.8 : 1.8);
+    const w = boss ? 100 : 30;
+    g2.fillStyle = '#400'; g2.fillRect(x - w / 2, y, w, boss ? 8 : 4);
+    g2.fillStyle = '#f55'; g2.fillRect(x - w / 2, y, w * Math.max(0, f.hp / f.max), boss ? 8 : 4);
+  }
+  g2.lineWidth = 2;
+  for (const s of [moveS, aimS]) {
+    if (!s) continue;
+    g2.strokeStyle = '#fff6'; g2.beginPath(); g2.arc(s.x, s.y, 50, 0, 7); g2.stroke();
+    g2.fillStyle = '#fff6'; g2.beginPath(); g2.arc(s.x + s.dx * 50, s.y + s.dy * 50, 22, 0, 7); g2.fill();
+  }
+
   const left = Math.max(0, Math.ceil(300 - time));
-  $('left').innerHTML = `${'❤️'.repeat(Math.max(0, p.hp))}<br>Sv ${p.level} ⭐ ${score}`;
-  $('right').innerHTML = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}<br>${combo > 4 ? '🔥 ' + combo + ' kombo' : ''}`;
+  $('left').innerHTML = `❤️ ${Math.max(0, p.hp)}/${p.max} &nbsp;💨 ${p.charges}<br>Sv ${p.level} ⭐ ${score}`;
+  $('right').innerHTML = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}<br>${weapons[p.w].name}${combo > 4 ? '<br>🔥 ' + combo : ''}`;
   $('xp').style.width = Math.min(100, p.xp / p.need * 100) + '%';
-  $('dash').style.opacity = p.cd > 0 ? .3 : 1;
-  const boss = foes.find(f => f.kind === 'boss');
-  $('boss').style.display = boss ? 'block' : 'none';
-  if (boss) $('boss').firstChild.style.width = boss.hp / boss.max * 100 + '%';
+  $('dash').style.opacity = p.charges ? 1 : .3;
+  $('ult').textContent = p.energy >= 100 ? '💥' : Math.floor(p.energy) + '%';
+  $('ult').style.background = p.energy >= 100 ? '#f0a' : '#0ff2';
 }
 
 let last = 0;
 renderer.setAnimationLoop(now => {
   const dt = Math.min((now - last) / 1000, .033);
   last = now;
-  if (state === 'play') { update(dt); shake *= .9; }
+  if (freeze > 0) freeze -= dt;
+  else if (state === 'play') update(dt);
+  if (state !== 'pause') effects(dt);
+  shake *= Math.exp(-7 * dt);
   draw(dt);
-  composer.render();
+  high ? composer.render() : renderer.render(scene, camera);
 });
-menu(`<h1>⚡ NEON KUŞATMA 3D</h1><p>Sürükleyerek hareket et, 💨 ile atıl.<br>5 dakika hayatta kal!<br><br>Rekor: ${best}</p>`, [['▶️ Başla', start]]);
+home();
 </script>
 </body>
 </html>
