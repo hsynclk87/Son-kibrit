@@ -125,8 +125,8 @@ function makeBarrels() {
 
 // ---------- İnsansı modeller ----------
 const assets = {};
-async function load(name, file) {
-  assets[name] = await new GLTFLoader().loadAsync(`https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/${file}.glb`);
+async function load(name, url) {
+  assets[name] = await new GLTFLoader().loadAsync(url);
 }
 function actor(name, color, scale = 1) {
   const root = new THREE.Group(), mats = [], actions = {};
@@ -136,7 +136,7 @@ function actor(name, color, scale = 1) {
     model.traverse(o => {
       if (!o.isMesh) return;
       o.material = o.material.clone();
-      if (color) o.material.color.multiply(new THREE.Color(color));
+      if (color && !o.material.map) o.material.color.set(color);
       // Daha doğal yüzeyler: dokuları koru, metal/üniforma ayrımını belirginleştir.
       o.material.roughness = Math.min(1, Math.max(.28, o.material.roughness ?? .72));
       o.material.metalness = Math.min(.35, o.material.metalness ?? .05);
@@ -146,7 +146,7 @@ function actor(name, color, scale = 1) {
       o.frustumCulled = false;
       mats.push(o.material);
     });
-    if (name === 'soldier') model.rotation.y = Math.PI;
+    // Gobkit asker modelleri yerel +Z yönüne bakar; ek 180 derece dönüş gerekmez.
     mixer = new THREE.AnimationMixer(model);
     assets[name].animations.forEach(a => actions[a.name.toLowerCase()] = mixer.clipAction(a));
   } else {
@@ -163,7 +163,10 @@ function actor(name, color, scale = 1) {
     play(n) {
       if (!actions[n] || current === n) return;
       actions[current]?.fadeOut(.2);
-      actions[n].reset().fadeIn(.2).play();
+      actions[n].reset().fadeIn(.2);
+      actions[n].setLoop(n === 'death' ? THREE.LoopOnce : THREE.LoopRepeat, n === 'death' ? 1 : Infinity);
+      actions[n].clampWhenFinished = n === 'death';
+      actions[n].play();
       current = n;
     },
     tick: dt => mixer?.update(dt),
@@ -218,7 +221,33 @@ let state = 'menu', wave = 0, queue = [], spawnT = 0, score = 0, shake = 0, time
 try { best = +localStorage.getItem('sonHatBest') || 0; } catch {}
 
 // ---------- Ses ----------
-let ac, noise, master, reverb, audioReady = false;
+let ac, noise, master, reverb, audioReady = false, sfxLoading = false;
+const sfxBuffers = {};
+const sfxUrls = {
+  shotgun:'https://raw.githubusercontent.com/transitive-bullshit/ai-safety-doom/main/public/game/audio/rlhf-shotgun.wav',
+  pump:'https://raw.githubusercontent.com/transitive-bullshit/ai-safety-doom/main/public/game/audio/sources/springyspringo-pump.wav'
+};
+async function loadSfx() {
+  if (!ac || sfxLoading) return;
+  sfxLoading = true;
+  for (const [name, url] of Object.entries(sfxUrls)) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('SFX download failed');
+      sfxBuffers[name] = await ac.decodeAudioData(await response.arrayBuffer());
+    } catch (e) { console.warn('Ses dosyası yüklenemedi:', name, e); }
+  }
+  sfxLoading = false;
+}
+function playSfx(name, rate = 1, volume = .8) {
+  if (!ac || !audioReady || !sfxBuffers[name]) return false;
+  const source = ac.createBufferSource(), gain = ac.createGain();
+  source.buffer = sfxBuffers[name]; source.playbackRate.value = rate;
+  gain.gain.value = volume;
+  source.connect(gain); gain.connect(master); gain.connect(reverb);
+  source.start();
+  return true;
+}
 function initAudio() {
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -241,6 +270,7 @@ function initAudio() {
   }
   ac.resume();
   audioReady = true;
+  loadSfx();
 }
 function bang(freq, len, vol) {
   if (!ac || !audioReady) return;
@@ -335,7 +365,7 @@ function reload() {
   const w = guns[p.gun], a = p.ammo[p.gun];
   if (p.reloading > 0 || a.mag === w.mag || a.stock === 0) return;
   p.reloading = w.reload * p.reloadM;
-  bang(2500, .1, .15);
+  if (p.gun === 1) playSfx('pump', 1.05, .55); else bang(2500, .1, .15);
 }
 function swap() {
   p.gun = (p.gun + 1) % guns.length;
@@ -361,7 +391,9 @@ function shoot() {
   flash.position.set(p.x + p.ax, 1.3, p.z + p.az);
   flash.intensity = 30;
   burst(p.x + p.az * -.18 + p.ax * .4, 1.3, p.z + p.ax * .18 + p.az * .4, 0xd4a23a, 1, 3);
-  bang(p.gun === 0 ? 2200 : p.gun === 1 ? 900 : 3500, p.gun === 0 ? .12 : .35, .3);
+  if (p.gun === 1 && !playSfx('shotgun', .94 + Math.random() * .08, .9))
+    bang(900, .35, .3);
+  else if (p.gun !== 1) bang(p.gun === 0 ? 2200 : 3500, p.gun === 0 ? .12 : .35, .3);
 }
 const tracerGeo = Box(.05, .05, .9);
 const friendly = new THREE.MeshBasicMaterial({ color:0xffe08a });
@@ -454,7 +486,7 @@ function spawn(type) {
     const side = Math.random() < .5 ? -20 : 20, along = Math.random() * 36 - 18;
     [x, z] = Math.random() < .5 ? [side, along] : [along, side];
   } while (Math.hypot(x - p.x, z - p.z) < 14);
-  const a = actor('robot', k.color, k.scale);
+  const a = actor(type === 'boss' || type === 'heavy' ? 'leader' : 'robot', k.color, k.scale);
   const hp = k.hp * (1 + wave * .08);
   if (type !== 'runner') makeGun(a.root, .9).position.set(.22, 1.2, .2);
   foes.push({ type, k, a, x, z, hp, max:hp, cool:1 + Math.random(), flash:0, label:0, side:Math.random() < .5 ? -1 : 1 });
@@ -666,6 +698,7 @@ function frame(dt) {
   if (state !== 'pause') {
     for (const c of corpses) {
       c.dead += dt;
+      c.a.tick(dt);
       c.a.root.rotation.x = -Math.min(Math.PI / 2, c.dead * 5);
       c.a.root.position.y = c.dead > 1.5 ? -(c.dead - 1.5) : .15;
       if (c.dead > 2.5) c.a.remove();
@@ -738,8 +771,12 @@ function frame(dt) {
 async function boot() {
   // Karakter modelleri yavaş veya erişilemez olsa da oyun açılabilsin.
   await Promise.race([
-    Promise.allSettled([load('soldier', 'Soldier'), load('robot', 'Xbot')]),
-    new Promise(resolve => setTimeout(resolve, 9000))
+    Promise.allSettled([
+      load('soldier', 'https://gobkit.com/freebies/human022/FrontlineRifleman.glb'),
+      load('robot', 'https://gobkit.com/freebies/human022/BlackOpsOperator.glb'),
+      load('leader', 'https://gobkit.com/freebies/human022/AssaultTeamLeader.glb')
+    ]),
+    new Promise(resolve => setTimeout(resolve, 12000))
   ]);
   hero = actor('soldier');
   gun = makeGun(hero.root, .8);
