@@ -87,7 +87,7 @@ renderer.render = (s, c) => {
 };
 addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
 
-const sun =(0xffe6c8, 1.45);
+const sun = new THREE.DirectionalLight(0xffe6c8, 1.45);
 sun.position.set(-9, 16, 8);
 sun.castShadow = true;
 sun.shadow.radius = 7;
