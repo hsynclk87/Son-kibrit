@@ -45,10 +45,12 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0e12);
-scene.fog = new THREE.Fog(0x0b0e12, 28, 55);
+scene.background = new THREE.Color(0x9ba9a5);
+scene.fog = new THREE.FogExp2(0x9ba9a5, .018);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
 const camera = new THREE.PerspectiveCamera(48, 1, .1, 100);
 let zoom = 1;
@@ -62,14 +64,18 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const sun = new THREE.DirectionalLight(0xffdfb0, 2);
-sun.position.set(10, 18, 6);
+const sun = new THREE.DirectionalLight(0xffe6c8, 1.45);
+sun.position.set(-9, 16, 8);
 sun.castShadow = true;
+sun.shadow.radius = 7;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left:-28, right:28, top:28, bottom:-28 });
 sun.shadow.bias = -.001;
-scene.add(sun, new THREE.HemisphereLight(0x8899bb, 0x332211, .5));
-const flash = new THREE.PointLight(0xffaa44, 0, 12);
+scene.add(sun, new THREE.HemisphereLight(0xc7d9e4, 0x59604e, 1.05));
+const fill = new THREE.DirectionalLight(0xb8c9d2, .42);
+fill.position.set(8, 7, -12);
+scene.add(fill);
+const flash = new THREE.PointLight(0xffc27a, 0, 12);
 scene.add(flash);
 
 // ---------- Dünya ----------
@@ -89,7 +95,21 @@ function noiseTex(base, repeat) {
   t.repeat.set(repeat, repeat);
   return t;
 }
-const std = o => new THREE.MeshStandardMaterial({ roughness:.8, envMapIntensity:.5, ...o });
+const std = o => new THREE.MeshStandardMaterial({ roughness:.88, envMapIntensity:.7, ...o });
+const softMat = (color, roughness=.92) => new THREE.MeshStandardMaterial({ color, roughness, metalness:.02 });
+const RoundedBox = THREE.BoxGeometry;
+function softBox(parent, w, h, d, color, x, y, z, radius=.12) {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new RoundedBox(w, h, d, 3), softMat(color));
+  body.castShadow = body.receiveShadow = true;
+  group.add(body); group.position.set(x,y,z); parent.add(group); return group;
+}
+function addPebble(x,z,scale=1,color=0x77796f) {
+  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1,1), softMat(color));
+  m.scale.set(scale*.9,scale*.42,scale*.7); m.position.set(x,scale*.18,z);
+  m.rotation.set(Math.random()*.4,Math.random()*6,Math.random()*.3);
+  m.castShadow=true; m.receiveShadow=true; scene.add(m);
+}
 function mesh(geo, material, x, y, z, parent = scene) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
@@ -100,27 +120,66 @@ function mesh(geo, material, x, y, z, parent = scene) {
 const Box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const Cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 20);
 
-const floor = mesh(new THREE.PlaneGeometry(44, 44), std({ map:noiseTex('#4a4c4e', 11) }), 0, 0, 0);
+const floorTex = noiseTex('#77786f', 9);
+floorTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const floor = mesh(new THREE.PlaneGeometry(44, 44), std({ map:floorTex, roughness:1 }), 0, 0, 0);
 floor.rotation.x = -Math.PI / 2;
-const concrete = std({ map:noiseTex('#77746c', 1) });
+const concrete = std({ map:noiseTex('#a09b8e', 1), roughness:.96 });
 for (const s of [-22, 22]) {
   mesh(Box(45, 2, 1), concrete, 0, 1, s);
   mesh(Box(1, 2, 45), concrete, s, 1, 0);
 }
-const crateMat = std({ map:noiseTex('#80592f', 1) });
-const metal = std({ color:0x22262b, metalness:.9, roughness:.35 });
+const crateMat = std({ map:noiseTex('#927657', 1), roughness:.95 });
+const metal = std({ color:0x454b4b, metalness:.48, roughness:.58 });
+const sandMat = softMat(0x9a927d);
+const mossMat = softMat(0x687b64);
 // Siperler: [x, z, genişlik, derinlik]
 const covers = [[-8,-6,3,1.4], [7,-8,1.4,3], [9,6,3,1.4], [-7,8,1.4,3], [0,-13,5,1], [0,13,5,1], [-14,0,1,5], [14,0,1,5]]
   .map(([x, z, w, d], i) => {
-    mesh(Box(w, 1.4, d), i < 4 ? crateMat : concrete, x, .7, z);
+    const mat = i < 4 ? crateMat : concrete;
+    const prop = softBox(scene,w,1.35,d,i < 4 ? 0x8c755b : 0x96958b,x,.68,z,.16);
+    // Siper yüzeyine yumuşak kumaş kum torbası dizisi
+    const count = Math.max(2,Math.floor((w+d)*1.1));
+    for(let j=0;j<count;j++){
+      const t = (j/(count-1)-.5);
+      const alongX = w >= d;
+      const bag = new THREE.Mesh(new THREE.SphereGeometry(.34,14,10),sandMat);
+      bag.scale.set(alongX?.9:.72,.62,alongX?.72:.9);
+      bag.position.set(x+(alongX?t*w*.72:0),1.25,z+(alongX?0:t*d*.72));
+      bag.castShadow=true; bag.receiveShadow=true; scene.add(bag);
+    }
     return { x, z, hw:w / 2, hd:d / 2 };
   });
-const barrelMat = std({ color:0xa82a1c, metalness:.6, roughness:.4 });
+// Dağılmış taşlar, ot kümeleri ve küçük çevre detayları
+for(let i=0;i<58;i++){
+  const x=(Math.random()-.5)*40, z=(Math.random()-.5)*40;
+  if(covers.some(c=>Math.abs(x-c.x)<c.hw+1&&Math.abs(z-c.z)<c.hd+1)) continue;
+  addPebble(x,z,.12+Math.random()*.28, i%3?0x77796f:0x8b806d);
+}
+for(let i=0;i<34;i++){
+  const x=(Math.random()-.5)*40, z=(Math.random()-.5)*40;
+  const tuft=new THREE.Group(); tuft.position.set(x,0,z);
+  for(let j=0;j<4;j++){
+    const blade=new THREE.Mesh(new THREE.ConeGeometry(.055,.35+Math.random()*.2,5),mossMat);
+    blade.position.set((Math.random()-.5)*.2,.17,(Math.random()-.5)*.2);
+    blade.rotation.z=(Math.random()-.5)*.65; tuft.add(blade);
+  }
+  scene.add(tuft);
+}
+const barrelMat = std({ color:0x8c6c55, metalness:.22, roughness:.72 });
 let barrels = [];
 function makeBarrels() {
   barrels.forEach(b => scene.remove(b.mesh));
-  barrels = [[-4,-10], [11,-3], [4,10], [-11,4], [15,14], [-15,-14]].map(([x, z]) =>
-    ({ x, z, hp:30, mesh:mesh(Cyl(.5, 1.2), barrelMat, x, .6, z) }));
+  barrels = [[-4,-10], [11,-3], [4,10], [-11,4], [15,14], [-15,-14]].map(([x, z]) => {
+    const group=new THREE.Group(); group.position.set(x,0,z); scene.add(group);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(.48,.52,1.16,32,1),barrelMat);
+    body.position.y=.58; body.castShadow=body.receiveShadow=true; group.add(body);
+    for(const y of [.18,.92]){
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(.49,.035,8,32),metal);
+      rim.rotation.x=Math.PI/2; rim.position.y=y; group.add(rim);
+    }
+    return {x,z,hp:30,mesh:group};
+  });
 }
 
 // ---------- İnsansı modeller ----------
