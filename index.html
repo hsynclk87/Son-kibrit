@@ -209,7 +209,33 @@ function setupModel(gltf){
   weapon.rotation.set(0,Math.PI/2,0);
   handBone.add(weapon);
  }else{
-  console.warn('Sağ el kemiği bulunamadı; silah karaktere eklenmedi.');
+  // Soldier.glb sürümünde el kemiği adı farklıysa silahı sağ el hizasında
+  // model köküne bağla; böylece silah hiçbir koşulda kaybolmaz.
+  console.warn('Sağ el kemiği bulunamadı; silah sağ el konumuna sabitlendi.');
+  const weapon=new THREE.Group();
+  const metal=new THREE.MeshStandardMaterial({color:0x252b2a,metalness:.78,roughness:.3});
+  const polymer=new THREE.MeshStandardMaterial({color:0x171c1b,metalness:.12,roughness:.72});
+  const edge=new THREE.MeshStandardMaterial({color:0x505956,metalness:.72,roughness:.34});
+  const part=(g,m,x,y,z,rx=0,ry=0,rz=0)=>{
+   const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);
+   o.castShadow=true;o.receiveShadow=true;weapon.add(o);
+  };
+  part(new THREE.BoxGeometry(.72,.14,.17),polymer,0,0,0);
+  part(new THREE.BoxGeometry(.34,.18,.19),metal,.03,.015,0);
+  part(new THREE.CylinderGeometry(.027,.027,.48,20),metal,.53,.015,0,0,0,Math.PI/2);
+  part(new THREE.CylinderGeometry(.043,.043,.12,20),edge,.79,.015,0,0,0,Math.PI/2);
+  part(new THREE.BoxGeometry(.28,.12,.16),polymer,-.43,.005,0);
+  part(new THREE.BoxGeometry(.12,.24,.13),polymer,-.05,-.17,.015,0,0,-.18);
+  part(new THREE.BoxGeometry(.14,.2,.12),polymer,.08,-.2,0,0,0,-.12);
+  part(new THREE.BoxGeometry(.3,.055,.12),metal,.02,.12,0);
+  part(new THREE.BoxGeometry(.13,.09,.075),polymer,.1,.19,0);
+  part(new THREE.CylinderGeometry(.034,.034,.025,20),edge,.1,.19,.045,Math.PI/2,0,0);
+  for(let i=0;i<5;i++)part(new THREE.BoxGeometry(.018,.105,.19),edge,.27+i*.045,.005,0);
+  // Karakter sağ elinin dünya/model koordinatlarına yakın konum.
+  weapon.scale.setScalar(1);
+  weapon.position.set(.36,1.08,.13);
+  weapon.rotation.set(0,-Math.PI/2,0);
+  model.add(weapon);
  }
  mixer=new THREE.AnimationMixer(model);
  const clips=gltf.animations||[];
