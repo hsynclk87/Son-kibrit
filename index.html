@@ -126,7 +126,16 @@ function makeBarrels() {
 // ---------- İnsansı modeller ----------
 const assets = {};
 async function load(name, url) {
-  assets[name] = await new GLTFLoader().loadAsync(url);
+  try {
+    const gltf = await new GLTFLoader().loadAsync(url);
+    if (!gltf.scene) throw new Error('GLB içinde sahne bulunamadı');
+    assets[name] = gltf;
+    console.info('Karakter modeli yüklendi:', name, gltf.animations.map(a => a.name));
+    return gltf;
+  } catch (error) {
+    console.error('Karakter modeli yüklenemedi:', name, url, error);
+    throw error;
+  }
 }
 function actor(name, color, scale = 1) {
   const root = new THREE.Group(), mats = [], actions = {};
@@ -146,6 +155,15 @@ function actor(name, color, scale = 1) {
       o.frustumCulled = false;
       mats.push(o.material);
     });
+    // Kaynak modelin pivot/ölçeği farklı olsa da karakteri görünür oyun boyutuna getir.
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    if (size.y > 0.001) {
+      const fit = 1.8 / size.y;
+      model.scale.setScalar(fit);
+      model.position.set(-center.x * fit, -bounds.min.y * fit, -center.z * fit);
+    }
     // Gobkit asker modelleri yerel +Z yönüne bakar; ek 180 derece dönüş gerekmez.
     mixer = new THREE.AnimationMixer(model);
     assets[name].animations.forEach(a => actions[a.name.toLowerCase()] = mixer.clipAction(a));
@@ -365,7 +383,9 @@ function reload() {
   const w = guns[p.gun], a = p.ammo[p.gun];
   if (p.reloading > 0 || a.mag === w.mag || a.stock === 0) return;
   p.reloading = w.reload * p.reloadM;
-  if (p.gun === 1) playSfx('pump', 1.05, .55); else bang(2500, .1, .15);
+  if (p.gun === 1) {
+    if (!playSfx('pump', 1.05, .7)) bang(850, .22, .32);
+  } else bang(2500, .1, .15);
 }
 function swap() {
   p.gun = (p.gun + 1) % guns.length;
@@ -391,9 +411,14 @@ function shoot() {
   flash.position.set(p.x + p.ax, 1.3, p.z + p.az);
   flash.intensity = 30;
   burst(p.x + p.az * -.18 + p.ax * .4, 1.3, p.z + p.ax * .18 + p.az * .4, 0xd4a23a, 1, 3);
-  if (p.gun === 1 && !playSfx('shotgun', .94 + Math.random() * .08, .9))
-    bang(900, .35, .3);
-  else if (p.gun !== 1) bang(p.gun === 0 ? 2200 : 3500, p.gun === 0 ? .12 : .35, .3);
+  // Kaydedilmiş gerçek atış kaydını her silah için farklı perde/şiddette kullan.
+  // Sentezlenmiş düşük frekans katmanı kaydın gövdesini destekler.
+  const recordedRate = p.gun === 0 ? 1.22 : p.gun === 1 ? .96 : .72;
+  const recordedVolume = p.gun === 1 ? .9 : .58;
+  if (!playSfx('shotgun', recordedRate + (Math.random() - .5) * .035, recordedVolume))
+    bang(p.gun === 0 ? 2200 : p.gun === 1 ? 900 : 3500, p.gun === 2 ? .35 : .2, .36);
+  else
+    bang(p.gun === 0 ? 1500 : p.gun === 1 ? 700 : 2800, .12, .12);
 }
 const tracerGeo = Box(.05, .05, .9);
 const friendly = new THREE.MeshBasicMaterial({ color:0xffe08a });
@@ -771,14 +796,13 @@ function frame(dt) {
 
 async function boot() {
   // Karakter modelleri yavaş veya erişilemez olsa da oyun açılabilsin.
-  await Promise.race([
-    Promise.allSettled([
-      load('soldier', 'https://gobkit.com/freebies/human022/FrontlineRifleman.glb'),
-      load('robot', 'https://gobkit.com/freebies/human022/BlackOpsOperator.glb'),
-      load('leader', 'https://gobkit.com/freebies/human022/AssaultTeamLeader.glb')
-    ]),
-    new Promise(resolve => setTimeout(resolve, 12000))
+  const modelResults = await Promise.allSettled([
+    load('soldier', 'https://gobkit.com/freebies/human022/FrontlineRifleman.glb'),
+    load('robot', 'https://gobkit.com/freebies/human022/BlackOpsOperator.glb'),
+    load('leader', 'https://gobkit.com/freebies/human022/AssaultTeamLeader.glb')
   ]);
+  const failedModels = modelResults.filter(r => r.status === 'rejected').length;
+  if (failedModels) console.warn(failedModels + ' karakter modeli yüklenemedi; görünür yedek karakter kullanılacak.');
   hero = actor('soldier');
   gun = makeGun(hero.root, .8);
   makeBarrels();
