@@ -249,14 +249,38 @@ function initScene(){
    const y=1.05+f*1.12;
    box(site,4.8,.16,4.3,slabMat,0,y,0);
    box(site,4.55,.82,.16,facade,0,y+.49,-2.05);
+   box(site,4.55,.82,.16,facade,0,y+.49,2.05);
    box(site,.16,.82,4.1,facade,-2.2,y+.49,0);
    box(site,.16,.82,4.1,facade,2.2,y+.49,0);
+   // glazed facade panels, dark aluminium frames and projecting balconies
+   const frameMat=mat(0x46514d,.42,.62),balconyMat=mat(0xaaa99e,.72,.08),railMat=mat(0x64716d,.32,.72);
+   for(let wx of [-1.42,0,1.42]){
+    box(site,1.02,.57,.055,floorGlass,wx,y+.51,2.145,false);
+    for(let edge of [-.54,.54])box(site,.045,.65,.07,frameMat,wx+edge,y+.5,2.19,false);
+    box(site,1.12,.055,.07,frameMat,wx,y+.82,2.19,false);
+    box(site,1.12,.055,.07,frameMat,wx,y+.18,2.19,false);
+    box(site,1.18,.11,.72,balconyMat,wx,y+.08,2.48);
+    for(let rx=-.52;rx<=.53;rx+=.26)box(site,.025,.42,.025,railMat,wx+rx,y+.34,2.81,false);
+    box(site,1.16,.035,.035,railMat,wx,y+.55,2.81,false);
+   }
    for(let wx=-1.5;wx<=1.51;wx+=1.5)box(site,1.12,.58,.045,floorGlass,wx,y+.5,-1.955,false);
    for(let wz=-1.2;wz<=1.21;wz+=1.2)box(site,.045,.58,1.02,floorGlass,2.115,y+.5,wz,false);
    // floor-edge safety rails
    const rail=mat(0xe0b54f,.6,.15);
    box(site,4.8,.045,.045,rail,0,y+.91,2.12,false);box(site,.045,.045,4.25,rail,-2.38,y+.91,0,false);
    buildingHeight=y+1.05;
+  }
+  if(completed>0){
+   // finished roof terrace edge, lift overrun and rooftop service core
+   const roofY=1.05+completed*1.12;
+   const parapet=mat(0x8d9991,.68,.06),roofGlass=mat(0x385b60,.2,.25);
+   box(site,5.05,.16,4.55,slabMat,0,roofY,0);
+   box(site,5.05,.48,.13,parapet,0,roofY+.28,-2.2);
+   box(site,5.05,.48,.13,parapet,0,roofY+.28,2.2);
+   box(site,.13,.48,4.3,parapet,-2.48,roofY+.28,0);
+   box(site,.13,.48,4.3,parapet,2.48,roofY+.28,0);
+   box(site,1.15,1.35,1.05,facade,-1.45,roofY+.72,-.85);
+   box(site,.78,.72,.045,roofGlass,-1.45,roofY+.72,-.31,false);
   }
   if(completed===0){
    // visible starter columns when the job has only just begun
