@@ -3,341 +3,300 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Son Kibrit 3D</title>
+<title>Neon Kuşatma</title>
 <style>
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0; overflow:hidden; background:#050308; color:#f5e6c8; font-family:Georgia,serif; text-align:center; touch-action:manipulation; }
+  body { margin:0; overflow:hidden; background:#070714; color:#fff; font-family:system-ui,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
   canvas { display:block; }
-  #top, #bottom { position:fixed; left:0; right:0; padding:10px; pointer-events:none; text-shadow:0 2px 4px #000; }
-  #top { top:0; }
-  #bottom { bottom:env(safe-area-inset-bottom); }
-  #stats { font-size:18px; }
-  #msg { min-height:44px; margin:6px; }
-  button { pointer-events:auto; font:15px Georgia,serif; color:#f5e6c8; background:#1c120acc; border:1px solid #c98a2e; border-radius:10px; padding:10px; margin:3px; }
-  button:disabled { opacity:.4; }
-  .room { width:44%; max-width:200px; }
-  #light.on { background:#a85f12; }
-  #end { position:fixed; inset:0; display:none; flex-direction:column; justify-content:center; align-items:center; background:#000c; padding:20px; font-size:20px; }
+  #dash { position:fixed; right:20px; bottom:35px; width:84px; height:84px; border-radius:50%; border:3px solid #0ff; background:#0ff2; color:#fff; font-size:30px; touch-action:none; }
+  #menu { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#070714e6; text-align:center; padding:20px; }
+  #menu button { width:100%; max-width:320px; margin:6px; padding:16px; font-size:16px; color:#fff; background:#17173a; border:2px solid #0ff; border-radius:14px; }
 </style>
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
-</script>
 </head>
 <body>
-<div id="top"><div id="stats"></div><div id="msg">Yükleniyor...</div></div>
-<div id="bottom">
-  <button id="light"></button><br>
-  <button class="room" data-r="3">🕸️ Tavan Arası</button>
-  <button class="room" data-r="0">📚 Kütüphane</button>
-  <button class="room" data-r="1">🍲 Mutfak</button>
-  <button class="room" data-r="2">🪜 Bodrum</button>
-</div>
-<div id="end"><div id="endText"></div><button id="restart">🔄 Tekrar Oyna</button></div>
-
-<script type="module">
-import * as THREE from 'three';
-
-// ---------- Sahne ----------
-const renderer = new THREE.WebGLRenderer({ antialias:true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-document.body.prepend(renderer.domElement);
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050308);
-scene.fog = new THREE.FogExp2(0x050308, 0.025);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
-scene.add(camera);
-const home = new THREE.Vector3();
-
+<canvas id="c"></canvas>
+<button id="dash">💨</button>
+<div id="menu"></div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+let W, H;
 function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  const t = Math.tan(Math.PI / 6);
-  home.set(0, 3.4, Math.max(5.6 / t, 2.8 / (t * camera.aspect)));
-  camera.position.copy(home);
+  const d = Math.min(devicePixelRatio, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  g.setTransform(d, 0, 0, d, 0, 0);
 }
 addEventListener('resize', resize);
 resize();
 
-function canvasTex(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function wood(base) {
-  return canvasTex(256, 512, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 500; i++) {
-      g.fillStyle = `rgba(0,0,0,${Math.random() * .2})`;
-      g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 20 + Math.random() * 90);
-    }
-    g.fillStyle = '#0008';
-    for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 3, h);
-  });
-}
-
-function box(w, h, d, mat, x, y, z, parent = scene) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  m.castShadow = m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-
-const std = o => new THREE.MeshStandardMaterial({ roughness:.85, ...o });
-const wallMat = std({ map: wood('#4a2c35') });
-wallMat.map.wrapS = THREE.RepeatWrapping;
-wallMat.map.repeat.x = 6;
-const floorMat = std({ map: wood('#5a3a20') });
-const trim = std({ color:0x2a170c });
-const gold = std({ color:0xd4a23a, metalness:.8, roughness:.3 });
-
-box(20, 14, .2, wallMat, 0, 5, -.4);
-box(20, .2, 24, floorMat, 0, -.1, 11.5);
-box(5.2, .2, .8, trim, 0, 3.5, 0); // üst kat balkonu
-
-// ---------- Kapılar ----------
-const info = [
-  ['KÜTÜPHANE', '#6b3f1f', 1.15, 3.6],
-  ['MUTFAK', '#6e5424', -1.15, 0],
-  ['BODRUM', '#34404a', 1.15, 0],
-  ['TAVAN ARASI', '#4d2b52', -1.15, 3.6]
-];
-const doors = info.map(([name, color, x, y], i) => {
-  box(1.7, 2.6, .1, new THREE.MeshBasicMaterial({ color:0x000000 }), x, y + 1.3, -.22);
-  for (const s of [-1, 1]) box(.15, 2.7, .35, trim, x + s * .9, y + 1.35, -.1);
-  box(2, .18, .4, trim, x, y + 2.7, -.1);
-
-  const pivot = new THREE.Group();
-  pivot.position.set(x - .8, y, 0);
-  scene.add(pivot);
-  const panel = box(1.6, 2.55, .12, std({ map: wood(color) }), .8, 1.3, 0, pivot);
-  panel.userData.room = i;
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(.09, 16, 16), gold);
-  knob.position.set(1.35, 1.2, .14);
-  pivot.add(knob);
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(1.35, .34), std({
-    map: canvasTex(512, 128, (g, w, h) => {
-      g.fillStyle = '#c99a45'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#1b0e05'; g.font = 'bold 60px Georgia';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(name, w / 2, h / 2, w - 30);
-    })
-  }));
-  label.position.set(.8, 2, .07);
-  pivot.add(label);
-  return { pivot, panel, x, y };
-});
-
-// ---------- Işık, alev, toz ----------
-scene.add(new THREE.HemisphereLight(0x6677aa, 0x221108, .6));
-const flameLight = new THREE.PointLight(0xff9a3c, 8, 30, 1.2);
-flameLight.position.set(0, 3.4, 2.8);
-flameLight.castShadow = true;
-flameLight.shadow.mapSize.set(1024, 1024);
-flameLight.shadow.bias = -.003;
-scene.add(flameLight);
-
-const flame = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 16), new THREE.MeshBasicMaterial({ color:0xffd27a }));
-flame.position.copy(flameLight.position);
-scene.add(flame);
-
-const dustGeo = new THREE.BufferGeometry();
-dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(
-  Array.from({ length:900 }, (_, i) => i % 3 === 1 ? Math.random() * 8 : (Math.random() - .5) * 10 + (i % 3 ? 3 : 0)), 3));
-const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color:0xffcc88, size:.025, transparent:true, opacity:.5 }));
-scene.add(dust);
-
-// ---------- Zar ----------
-const pips = { 1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8] };
-const faces = [3,4,5,2,1,6].map(n => new THREE.MeshBasicMaterial({
-  fog:false,
-  map: canvasTex(128, 128, g => {
-    g.fillStyle = '#efe2c2'; g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = '#a8864e'; g.lineWidth = 8; g.strokeRect(0, 0, 128, 128);
-    g.fillStyle = '#3a0d0d';
-    for (const p of pips[n]) {
-      g.beginPath();
-      g.arc(32 + (p % 3) * 32, 32 + Math.floor(p / 3) * 32, 12, 0, 7);
-      g.fill();
-    }
-  })
-}));
-const die = new THREE.Mesh(new THREE.BoxGeometry(.8, .8, .8), faces);
-die.position.set(0, 0, -4);
-die.visible = false;
-camera.add(die);
-const faceRot = { 1:[0,0], 2:[-Math.PI/2,0], 3:[0,-Math.PI/2], 4:[0,Math.PI/2], 5:[Math.PI/2,0], 6:[0,Math.PI] };
+let p, foes, shots, bad, gems, parts, time, score, combo, comboT, spawnT, bossN, shake, state = 'menu';
+let best = 0;
+try { best = +localStorage.getItem('neonBest') || 0; } catch {}
 
 // ---------- Ses ----------
-let audio;
-function sound(freqs, type = 'triangle') {
-  audio ||= new (window.AudioContext || window.webkitAudioContext)();
-  audio.resume();
-  freqs.forEach((f, i) => {
-    const o = audio.createOscillator(), g = audio.createGain();
-    const t = audio.currentTime + i * .12;
-    o.type = type; o.frequency.value = f;
-    g.gain.setValueAtTime(.15, t);
-    g.gain.exponentialRampToValueAtTime(.001, t + .25);
-    o.connect(g).connect(audio.destination);
-    o.start(t); o.stop(t + .25);
-  });
+let ac;
+function beep(f, len = .08, type = 'square', vol = .04) {
+  if (!ac) return;
+  const o = ac.createOscillator(), a = ac.createGain();
+  o.type = type; o.frequency.value = f;
+  a.gain.setValueAtTime(vol, ac.currentTime);
+  a.gain.exponentialRampToValueAtTime(.001, ac.currentTime + len);
+  o.connect(a).connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + len);
 }
 
-// ---------- Oyun ----------
-const empty = ['Burada bir şey yok.'];
-const key = ['🗝️ Bir anahtar buldun!', 0, 0, 1];
-const food = ['🔥 2 kibrit buldun!', 0, 2];
-const bat = ['🦇 Yarasalar! -1 can', -1];
-const lamp = ['🏮 Fener! 3 tur kibrit harcamazsın.', 0, 0, 0, 'lamp'];
-const shield = ['🛡️ Kalkan! Sonraki hasarı engeller.', 0, 0, 0, 'shield'];
-const events = [
-  [['👻 Fısıltılar! -1 can', -1], empty, empty, empty, key, key],
-  [['🐀 Fare ısırdı! -1 can', -1], empty, food, food, empty, key],
-  [['🪜 Çürük basamak! -1 can', -1], ['🌑 Gölge saldırdı! -1 can', -1],
-   ['💨 Rüzgâr! -1 kibrit', 0, -1], key, key, ['🗝️ Anahtar ve 2 kibrit!', 0, 2, 1]],
-  [bat, bat, empty, shield, lamp, lamp]
+// ---------- Kontroller ----------
+let stick = null;
+const keys = {};
+cv.onpointerdown = e => {
+  if (!stick) stick = { id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0 };
+};
+addEventListener('pointermove', e => {
+  if (!stick || e.pointerId !== stick.id) return;
+  let dx = (e.clientX - stick.x) / 50, dy = (e.clientY - stick.y) / 50;
+  const l = Math.max(1, Math.hypot(dx, dy));
+  stick.dx = dx / l; stick.dy = dy / l;
+});
+const release = e => { if (stick && e.pointerId === stick.id) stick = null; };
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') dash(); });
+addEventListener('keyup', e => keys[e.code] = false);
+$('dash').onpointerdown = e => { e.preventDefault(); dash(); };
+
+function dash() {
+  if (state !== 'play' || p.cd > 0) return;
+  p.dash = .18; p.inv = .35; p.cd = p.dashCd;
+  beep(180, .2, 'sawtooth', .08);
+}
+
+// ---------- Güçlendirmeler ----------
+const ups = [
+  ['⚡ Hızlı Ateş', 'Atış hızı +%20', () => p.rate *= .83],
+  ['💥 Güçlü Mermi', 'Hasar +%35', () => p.dmg *= 1.35],
+  ['🔱 Çoklu Atış', '+1 mermi', () => p.multi++],
+  ['🎯 Delici', 'Mermi +1 düşman deler', () => p.pierce++],
+  ['👟 Çeviklik', 'Hız +%12', () => p.speed *= 1.12],
+  ['🧲 Mıknatıs', 'Toplama alanı +%50', () => p.magnet *= 1.5],
+  ['❤️ Onarım', '+1 azami can, canı doldur', () => { p.max++; p.hp = p.max; }],
+  ['💨 Seri Atılma', 'Bekleme süresi -%25', () => p.dashCd *= .75],
+  ['🛰️ Uydu', 'Etrafında dönen bıçak', () => p.orbs++]
 ];
 
-const $ = id => document.getElementById(id);
-const roomButtons = [...document.querySelectorAll('.room')];
-let lives, matches, keys, lantern, guard, over, busy, useMatch, lit = true;
-let best = 0;
-try { best = Number(localStorage.getItem('sonKibrit')) || 0; } catch {}
-
-function ui() {
-  $('stats').innerHTML = `❤️ ${lives} &nbsp;🔥 ${matches} &nbsp;🗝️ ${keys}/3 &nbsp;🏮 ${lantern} &nbsp;🛡️ ${+guard}<br><small>Rekor: ${best}</small>`;
-  const on = lantern > 0 || (useMatch && matches > 0);
-  $('light').textContent = lantern > 0 ? '🏮 Fener yanıyor' : on ? '🔥 Kibrit: AÇIK' : '🌑 Karanlıkta yürü';
-  $('light').className = on ? 'on' : '';
-  $('light').disabled = busy || over || lantern > 0 || matches === 0;
-  roomButtons.forEach(b => b.disabled = busy || over);
-}
-
-const tween = (ms, fn) => new Promise(done => {
-  const start = performance.now();
-  (function step(now) {
-    const p = Math.min(Math.max((now - start) / ms, 0), 1);
-    fn(p * p * (3 - 2 * p));
-    p < 1 ? requestAnimationFrame(step) : done();
-  })(start);
-});
-const wait = ms => new Promise(r => setTimeout(r, ms));
-
-async function play(room) {
-  if (busy || over) return;
-  busy = true;
-  lit = true;
-  if (lantern > 0) lantern--;
-  else if (useMatch && matches > 0) matches--;
-  else lit = false;
-  ui();
-  $('msg').textContent = 'Kapı gıcırdıyor...';
-  sound(lit ? [900, 1400] : [110], 'sawtooth');
-
-  const d = doors[room];
-  const target = home.clone().lerp(new THREE.Vector3(d.x, d.y + 1.3, 0), .25);
-  await tween(800, p => {
-    camera.position.lerpVectors(home, target, p);
-    d.pivot.rotation.y = -1.7 * p;
-  });
-
-  const roll = 1 + Math.floor(Math.random() * 6);
-  const [rx, ry] = faceRot[roll];
-  die.visible = true;
-  sound([250, 310, 270, 350, 300], 'square');
-  await tween(1100, p => {
-    die.rotation.set(rx + (1 - p) * Math.PI * 4, ry + (1 - p) * Math.PI * 6, 0);
-    die.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * (1 - p);
-  });
-  await wait(600);
-
-  const result = lit ? roll : roll - 1;
-  let [text, l = 0, m = 0, k = 0, item] = result < 1
-    ? ['💥 Karanlıkta fena düştün! -2 can', -2]
-    : events[room][result - 1];
-  if (l < 0 && guard) { l = 0; guard = false; text += ' 🛡️ Kalkan korudu!'; }
-  if (item === 'lamp') lantern = 3;
-  if (item === 'shield') guard = true;
-  lives = Math.max(0, lives + l);
-  matches = Math.max(0, matches + m);
-  keys += k;
-  $('msg').textContent = (lit ? '' : `Karanlık: ${roll} - 1 = ${result}. `) + text;
-  sound(l < 0 ? [200, 120] : (k || m > 0 || item) ? [520, 780, 1040] : [330]);
-  ui();
-
-  if (l < 0) {
-    await tween(400, p => camera.position.x = target.x + Math.sin(p * 40) * .2 * (1 - p));
+function menu(title, choices) {
+  const m = $('menu');
+  m.innerHTML = title;
+  m.style.display = 'flex';
+  for (const [html, fn] of choices) {
+    const b = document.createElement('button');
+    b.innerHTML = html;
+    b.onclick = fn;
+    m.append(b);
   }
-  await wait(900);
-  die.visible = false;
-  await tween(600, p => {
-    camera.position.lerpVectors(target, home, p);
-    d.pivot.rotation.y = -1.7 * (1 - p);
-  });
-
-  if (lives === 0) finish('💀 Köşk seni yuttu...');
-  else if (keys >= 3) {
-    const score = matches + lives * 3;
-    const title = score >= 13 ? 'Köşk senden korkuyor!' : score >= 6 ? 'Usta kaşif' : 'Kıl payı kurtuldun';
-    let record = '';
-    if (score > best) {
-      best = score; record = '<p>🎉 Yeni rekor!</p>';
-      try { localStorage.setItem('sonKibrit', best); } catch {}
-    }
-    finish(`<h2>🏆 Kaçtın!</h2>Skor: ${score}<br>${title}${record}`);
-    sound([523, 659, 784, 1047]);
-  }
-  busy = false;
-  ui();
 }
+const resume = () => { $('menu').style.display = 'none'; stick = null; state = 'play'; };
 
-function finish(html) {
-  over = true;
-  $('endText').innerHTML = html;
-  $('end').style.display = 'flex';
+function levelUp() {
+  state = 'pause';
+  p.xp -= p.need; p.level++; p.need = Math.ceil(p.need * 1.3) + 2;
+  beep(880, .3, 'triangle', .1);
+  const picks = [...ups].sort(() => Math.random() - .5).slice(0, 3);
+  menu(\`<h2>Seviye \${p.level}!</h2>\`, picks.map(([n, d, f]) => [\`<b>\${n}</b><br><small>\${d}</small>\`, () => { f(); resume(); }]));
 }
 
 function start() {
-  lives = 3; matches = 10; keys = 0; lantern = 0; guard = false;
-  over = busy = false; useMatch = lit = true;
-  $('end').style.display = 'none';
-  $('msg').textContent = '3 anahtarı bul! Bir kapıya dokun.';
-  ui();
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  ac.resume();
+  p = { x:0, y:0, hp:4, max:4, speed:190, rate:.45, fire:0, dmg:10, multi:1, pierce:0, magnet:70, xp:0, need:5, level:1, cd:0, dashCd:2.5, dash:0, inv:0, orbs:0, fx:1, fy:0 };
+  foes = []; shots = []; bad = []; gems = []; parts = [];
+  time = score = combo = comboT = spawnT = shake = 0;
+  bossN = 1;
+  resume();
 }
 
-roomButtons.forEach(b => b.onclick = () => play(+b.dataset.r));
-$('light').onclick = () => { useMatch = !useMatch; lit = useMatch; ui(); };
-$('restart').onclick = start;
+// ---------- Düşmanlar ----------
+const types = {
+  chaser: { r:12, hp:20, v:75, c:'#ff3b6b', xp:1 },
+  fast:   { r:9,  hp:12, v:135, c:'#ffd23b', xp:1 },
+  tank:   { r:22, hp:90, v:45, c:'#a45bff', xp:4 },
+  gunner: { r:14, hp:35, v:60, c:'#3bff8a', xp:2 },
+  boss:   { r:45, hp:600, v:50, c:'#ff7b00', xp:25 }
+};
+function spawn(kind) {
+  const t = types[kind], a = Math.random() * 7, d = Math.hypot(W, H) / 2 + 40;
+  const hp = t.hp * (1 + time / 150) * (kind === 'boss' ? bossN : 1);
+  foes.push({ ...t, kind, hp, max:hp, x:p.x + Math.cos(a) * d, y:p.y + Math.sin(a) * d, cool:2, flash:0, orbHit:0, dashHit:0 });
+}
 
-const ray = new THREE.Raycaster();
-renderer.domElement.addEventListener('pointerdown', e => {
-  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
-  const hit = ray.intersectObjects(doors.map(d => d.panel))[0];
-  if (hit) play(hit.object.userData.room);
-});
+function burst(x, y, c, n = 10) {
+  for (let i = 0; i < n; i++)
+    parts.push({ x, y, c, vx:(Math.random() - .5) * 260, vy:(Math.random() - .5) * 260, t:.5 });
+}
 
-renderer.setAnimationLoop(time => {
-  const t = time / 1000;
-  const flicker = Math.sin(t * 13) * .08 + Math.sin(t * 31) * .05;
-  flameLight.intensity += ((lit ? 22 * (1 + flicker) : 2) - flameLight.intensity) * .1;
-  flame.visible = lit;
-  flame.scale.set(1 + flicker, 1.8 + flicker * 4, 1);
-  dust.position.y = Math.sin(t * .2) * .3;
-  dust.rotation.y = Math.sin(t * .1) * .08;
-  renderer.render(scene, camera);
-});
+function hit(f, dmg) {
+  if (f.hp <= 0) return;
+  f.hp -= dmg; f.flash = .08;
+  if (f.hp > 0) return;
+  combo++; comboT = 2.5;
+  score += f.xp * 10 * (1 + Math.floor(combo / 10));
+  gems.push({ x:f.x, y:f.y, v:f.xp });
+  burst(f.x, f.y, f.c, f.kind === 'boss' ? 80 : 10);
+  beep(120 + Math.random() * 80);
+  if (f.kind === 'boss') shake = 20;
+}
 
-start();
+function hurt() {
+  if (p.inv > 0) return;
+  p.hp--; p.inv = 1; shake = 12; combo = 0;
+  burst(p.x, p.y, '#0ff', 25);
+  beep(70, .35, 'sawtooth', .12);
+}
+
+function end(win) {
+  state = 'over';
+  const record = score > best;
+  if (record) { best = score; try { localStorage.setItem('neonBest', best); } catch {} }
+  menu(\`<h1>\${win ? '🏆 Kazandın!' : '💀 Oyun Bitti'}</h1><p>Skor: \${score}<br>Rekor: \${best}\${record ? ' 🎉' : ''}</p>\`, [['🔄 Tekrar Oyna', start]]);
+}
+
+// ---------- Güncelleme ----------
+function update(dt) {
+  time += dt;
+  let mx = stick ? stick.dx : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let my = stick ? stick.dy : (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const ml = Math.hypot(mx, my);
+  if (ml > .1) { p.fx = mx / ml; p.fy = my / ml; }
+  if (ml > 1) { mx /= ml; my /= ml; }
+  if (p.dash > 0) { p.dash -= dt; p.x += p.fx * 750 * dt; p.y += p.fy * 750 * dt; burst(p.x, p.y, '#0ff', 1); }
+  else { p.x += mx * p.speed * dt; p.y += my * p.speed * dt; }
+  p.cd -= dt; p.inv -= dt; p.fire -= dt;
+  comboT -= dt; if (comboT <= 0) combo = 0;
+
+  spawnT -= dt;
+  if (spawnT <= 0 && foes.length < 120) {
+    spawnT = Math.max(.25, 1.1 - time / 300);
+    const r = Math.random();
+    spawn(time > 90 && r < .12 ? 'tank' : time > 60 && r < .27 ? 'gunner' : time > 30 && r < .5 ? 'fast' : 'chaser');
+  }
+  if (bossN <= 4 && time > bossN * 60) { spawn('boss'); bossN++; beep(55, 1, 'sawtooth', .15); }
+
+  let near = null, nd = 420;
+  for (const f of foes) {
+    const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy) || 1;
+    if (d < nd) { nd = d; near = f; }
+    const dir = f.kind === 'gunner' && d < 220 ? 0 : 1;
+    f.x += dx / d * f.v * dir * dt; f.y += dy / d * f.v * dir * dt;
+    f.flash -= dt; f.orbHit -= dt; f.dashHit -= dt; f.cool -= dt;
+    if ((f.kind === 'gunner' || f.kind === 'boss') && f.cool <= 0 && d < 500) {
+      const n = f.kind === 'boss' ? 12 : 1;
+      for (let i = 0; i < n; i++) {
+        const a = Math.atan2(dy, dx) + i * Math.PI * 2 / n;
+        bad.push({ x:f.x, y:f.y, vx:Math.cos(a) * 170, vy:Math.sin(a) * 170, t:4 });
+      }
+      f.cool = 2.4;
+    }
+    if (d < f.r + 11) {
+      if (p.dash > 0) { if (f.dashHit <= 0) { f.dashHit = .3; hit(f, p.dmg * 3); } }
+      else hurt();
+    }
+    for (let i = 0; i < p.orbs; i++) {
+      const a = time * 3 + i * Math.PI * 2 / p.orbs;
+      if (f.orbHit <= 0 && Math.hypot(p.x + Math.cos(a) * 60 - f.x, p.y + Math.sin(a) * 60 - f.y) < f.r + 8) {
+        f.orbHit = .4; hit(f, p.dmg);
+      }
+    }
+  }
+
+  if (near && p.fire <= 0) {
+    p.fire = p.rate;
+    const base = Math.atan2(near.y - p.y, near.x - p.x);
+    for (let i = 0; i < p.multi; i++) {
+      const a = base + (i - (p.multi - 1) / 2) * .18;
+      shots.push({ x:p.x, y:p.y, vx:Math.cos(a) * 520, vy:Math.sin(a) * 520, t:1, left:p.pierce + 1, seen:new Set() });
+    }
+    beep(520, .04, 'square', .015);
+  }
+
+  for (const list of [shots, bad, parts])
+    for (const s of list) { s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; }
+  for (const s of shots)
+    for (const f of foes)
+      if (s.left > 0 && f.hp > 0 && !s.seen.has(f) && Math.hypot(s.x - f.x, s.y - f.y) < f.r + 5) {
+        s.seen.add(f); s.left--; hit(f, p.dmg);
+      }
+  for (const b of bad)
+    if (p.inv <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < 14) { b.t = 0; hurt(); }
+
+  for (const x of gems) {
+    const dx = p.x - x.x, dy = p.y - x.y, d = Math.hypot(dx, dy) || 1;
+    if (d < p.magnet) { x.x += dx / d * 420 * dt; x.y += dy / d * 420 * dt; }
+    if (d < 18) { p.xp += x.v; x.got = true; beep(1200, .04, 'sine'); }
+  }
+
+  foes = foes.filter(f => f.hp > 0);
+  shots = shots.filter(s => s.t > 0 && s.left > 0);
+  bad = bad.filter(b => b.t > 0);
+  parts = parts.filter(q => q.t > 0);
+  gems = gems.filter(x => !x.got);
+
+  if (p.hp <= 0) end(false);
+  else if (time >= 300) end(true);
+  else if (p.xp >= p.need) levelUp();
+}
+
+// ---------- Çizim ----------
+function circle(x, y, r, c) {
+  g.shadowColor = g.fillStyle = c; g.shadowBlur = 12;
+  g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  g.shadowBlur = 0;
+}
+
+function draw() {
+  g.fillStyle = '#070714'; g.fillRect(0, 0, W, H);
+  if (!p) return;
+  g.save();
+  g.translate(W / 2 - p.x + (Math.random() - .5) * shake, H / 2 - p.y + (Math.random() - .5) * shake);
+  g.strokeStyle = '#1b1b40'; g.beginPath();
+  for (let x = Math.floor((p.x - W / 2) / 50) * 50; x < p.x + W / 2 + 50; x += 50) { g.moveTo(x, p.y - H); g.lineTo(x, p.y + H); }
+  for (let y = Math.floor((p.y - H / 2) / 50) * 50; y < p.y + H / 2 + 50; y += 50) { g.moveTo(p.x - W, y); g.lineTo(p.x + W, y); }
+  g.stroke();
+  gems.forEach(x => circle(x.x, x.y, 4 + Math.min(x.v, 6), '#3bb8ff'));
+  parts.forEach(q => circle(q.x, q.y, q.t * 5, q.c));
+  foes.forEach(f => {
+    circle(f.x, f.y, f.r, f.flash > 0 ? '#fff' : f.c);
+    if (f.kind === 'boss') { g.fillStyle = '#f00'; g.fillRect(f.x - 40, f.y - 62, 80 * f.hp / f.max, 6); }
+  });
+  shots.forEach(s => circle(s.x, s.y, 4, '#fff'));
+  bad.forEach(b => circle(b.x, b.y, 5, '#ff2222'));
+  for (let i = 0; i < p.orbs; i++) {
+    const a = time * 3 + i * Math.PI * 2 / p.orbs;
+    circle(p.x + Math.cos(a) * 60, p.y + Math.sin(a) * 60, 8, '#f0f');
+  }
+  if (p.inv <= 0 || Math.floor(time * 15) % 2) circle(p.x, p.y, 12, '#0ff');
+  g.restore();
+
+  g.fillStyle = '#222'; g.fillRect(0, 0, W, 8);
+  g.fillStyle = '#3bb8ff'; g.fillRect(0, 0, W * Math.min(1, p.xp / p.need), 8);
+  g.fillStyle = '#fff'; g.font = '16px system-ui';
+  const left = Math.max(0, Math.ceil(300 - time));
+  g.textAlign = 'left'; g.fillText('❤️'.repeat(Math.max(0, p.hp)), 10, 34);
+  g.fillText(\`Sv \${p.level}  ⭐ \${score}\`, 10, 58);
+  g.textAlign = 'right'; g.fillText(\`⏱ \${Math.floor(left / 60)}:\${String(left % 60).padStart(2, '0')}\`, W - 10, 34);
+  if (combo > 4) g.fillText(\`🔥 \${combo} kombo\`, W - 10, 58);
+  $('dash').style.opacity = p.cd > 0 ? .3 : 1;
+}
+
+let last = 0;
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, .033);
+  last = now;
+  if (state === 'play') { update(dt); shake *= .88; }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+menu(\`<h1>⚡ NEON KUŞATMA</h1><p>Sürükleyerek hareket et, 💨 ile atıl.<br>5 dakika hayatta kal!<br><br>Rekor: \${best}</p>\`, [['▶️ Başla', start]]);
 </script>
 </body>
 </html>
