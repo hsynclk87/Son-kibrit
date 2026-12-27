@@ -34,6 +34,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const $ = id => document.getElementById(id);
 const fx = $('fx'), g2 = fx.getContext('2d');
@@ -97,10 +98,10 @@ function noiseTex(base, repeat) {
 }
 const std = o => new THREE.MeshStandardMaterial({ roughness:.88, envMapIntensity:.7, ...o });
 const softMat = (color, roughness=.92) => new THREE.MeshStandardMaterial({ color, roughness, metalness:.02 });
-const RoundedBox = THREE.BoxGeometry;
+const RoundedBox = RoundedBoxGeometry;
 function softBox(parent, w, h, d, color, x, y, z, radius=.12) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new RoundedBox(w, h, d, 3), softMat(color));
+  const body = new THREE.Mesh(new RoundedBox(w, h, d, 5, radius), softMat(color));
   body.castShadow = body.receiveShadow = true;
   group.add(body); group.position.set(x,y,z); parent.add(group); return group;
 }
