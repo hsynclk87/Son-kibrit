@@ -37,7 +37,7 @@ button:hover,button.active{background:#b18c55;color:#151711;border-color:#d4b47d
 <body>
 <div id="ui">
  <div class="top">
-  <div class="brand"><div class="kicker">SON HAT / REALISTIC CHARACTER STUDY</div><h1>FRONTLINE</h1><div class="sub">Yüksek detaylı asker modeli · PBR materyaller · Açık arazi</div></div>
+  <div class="brand"><div class="kicker">SON HAT / SOLDIER CHARACTER STUDY</div><h1>FRONTLINE</h1><div class="sub">Rigged asker karakteri · PBR materyaller · Açık arazi</div></div>
   <div class="status"><span class="dot" id="dot"></span><span id="state">MODEL BEKLENİYOR</span></div>
  </div>
  <div class="bottom">
@@ -187,7 +187,7 @@ function setupModel(gltf){
  $('state').textContent='KARAKTER YÜKLENDİ';$('dot').style.background='#8bd19b';$('dot').style.boxShadow='0 0 12px #8bd19b';
  $('loading').classList.add('hidden');
 }
-loader.load('https://models.codelove.in/models/military-male-01.glb',gltf=>{
+loader.load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb',gltf=>{
  try{setupModel(gltf)}catch(e){console.error(e);showFallback();$('state').textContent='YEDEK MODEL';$('loading').textContent='Model biçimi okunamadı — yedek gösteriliyor';}
 },xhr=>{if(xhr.total){$('loading').textContent='Asker modeli yükleniyor… '+Math.round(xhr.loaded/xhr.total*100)+'%'}},err=>{
  console.error('Asker modeli yüklenemedi',err);$('state').textContent='MODEL BAĞLANTISI HATASI';$('dot').style.background='#e56e6e';$('loading').textContent='Model kaynağına ulaşılamadı. Sayfayı yenileyin.';
