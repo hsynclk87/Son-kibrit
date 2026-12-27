@@ -218,7 +218,17 @@ function initScene(){
  for(let n=0;n<4;n++){box(site,1.8,.16,.7,wood,-5.2,.32,-3.8+n*.25,false);box(site,1.8,.16,.7,wood,-5.2,.52,-3.8+n*.25,false)}
  // Active building: floors appear as the construction percentage rises
  const project=state.projects.find(x=>x.progress<100)||state.projects[0];
- let buildingHeight=0;
+ let buildingHeight=0,craneRig=null,excavatorRig=null,excavatorArm1=null,excavatorArm2=null,excavatorBucket=null,mixerRig=null;
+ const workers=[];
+ const skin=mat(0xb98763),vest=mat(0xe18b32,.65),pants=mat(0x35443e),helmet=mat(0xe4bd55,.45);
+ function worker(x,z,phase){
+  const g=new THREE.Group();g.position.set(x,.18,z);site.add(g);
+  box(g,.34,.62,.22,vest,0,1.0,0);cyl(g,.16,.16,.28,skin,0,1.48,0,12);cyl(g,.2,.2,.12,helmet,0,1.67,0,14);
+  const left=box(g,.13,.5,.14,vest,-.25,1.02,0);left.rotation.z=-.2;
+  const right=box(g,.13,.5,.14,vest,.25,1.02,0);right.rotation.z=.2;
+  const leg1=box(g,.14,.52,.16,pants,-.1,.43,0),leg2=box(g,.14,.52,.16,pants,.1,.43,0);
+  workers.push({g,leg1,leg2,phase});return g;
+ }
  if(project){
   const floors=project.floors,completed=Math.min(floors,Math.floor(floors*project.progress/100));
   const facade=mat(project.quality==='luxury'?0xc3b18d:project.quality==='premium'?0xb6c0b4:0x9da99f,.48,.08);
@@ -251,23 +261,23 @@ function initScene(){
    box(site,5.4,.07,.12,deck,0,y,-2.45,false);
   }
   // Tower crane mast, rotating jib and hanging cable
-  const crane=new THREE.Group();crane.position.set(-5.3,0,1.8);site.add(crane);
+  craneRig=new THREE.Group();craneRig.position.set(-5.3,0,1.8);site.add(craneRig);
   const yellow=mat(0xd5a33f,.45,.3),darkMetal=mat(0x48534e,.4,.7);
-  box(crane,.34,Math.max(6,buildingHeight+4),.34,yellow,0,Math.max(3,buildingHeight/2+2),0);
+  box(craneRig,.34,Math.max(6,buildingHeight+4),.34,yellow,0,Math.max(3,buildingHeight/2+2),0);
   const craneTop=Math.max(7,buildingHeight+4.5);
-  const jib=new THREE.Group();jib.position.y=craneTop;crane.add(jib);
+  const jib=new THREE.Group();jib.position.y=craneTop;craneRig.add(jib);
   box(jib,10,.22,.3,yellow,1.8,0,0);box(jib,3,.18,.24,yellow,-5,0,0);
   for(let x=-3.5;x<=6;x+=1.5){const brace=box(jib,.055,1.0,.055,darkMetal,x,.45,0,false);brace.rotation.z=.45}
   const cable=box(jib,.035,2.5,.035,darkMetal,4.2,-1.35,0,false);
   box(jib,.75,.15,.65,yellow,4.2,-2.65,0);
   // Site equipment: articulated excavator with bucket and rotating upper body
-  const excavator=new THREE.Group();excavator.position.set(4.4,.2,3.6);site.add(excavator);
+  excavatorRig=new THREE.Group();excavatorRig.position.set(4.4,.2,3.6);site.add(excavatorRig);
   const rubber=mat(0x252b29,.95),machineYellow=mat(0xd9a52e,.52,.22),cabGlass=mat(0x35565a,.18,.3);
-  box(excavator,2.1,.42,.85,rubber,0,.28,0);box(excavator,1.65,.65,.9,machineYellow,0,.78,0);
-  box(excavator,.72,.82,.72,cabGlass,-.45,1.25,-.04);
-  const arm1=box(excavator,.22,1.55,.24,machineYellow,.65,1.55,-.1);arm1.rotation.z=-.38;
-  const arm2=box(excavator,.17,1.18,.19,machineYellow,1.25,2.1,-.1);arm2.rotation.z=.48;
-  const bucket=box(excavator,.48,.28,.46,darkMetal,1.65,1.55,-.1);bucket.rotation.z=-.3;
+  box(excavatorRig,2.1,.42,.85,rubber,0,.28,0);box(excavatorRig,1.65,.65,.9,machineYellow,0,.78,0);
+  box(excavatorRig,.72,.82,.72,cabGlass,-.45,1.25,-.04);
+  excavatorArm1=box(excavatorRig,.22,1.55,.24,machineYellow,.65,1.55,-.1);excavatorArm1.rotation.z=-.38;
+  excavatorArm2=box(excavatorRig,.17,1.18,.19,machineYellow,1.25,2.1,-.1);excavatorArm2.rotation.z=.48;
+  excavatorBucket=box(excavatorRig,.48,.28,.46,darkMetal,1.65,1.55,-.1);excavatorBucket.rotation.z=-.3;
   // Concrete mixer truck and dump truck
   function makeTruck(x,z,kind){
    const g=new THREE.Group();g.position.set(x,.12,z);site.add(g);
@@ -279,19 +289,8 @@ function initScene(){
    else{const bed=box(g,1.2,.38,.95,mat(0x9a5934),.48,1.05,0);bed.rotation.z=-.08}
    return g;
   }
-  const mixer=makeTruck(-4.9,.2,'mixer'),dump=makeTruck(4.9,-4.1,'dump');
+  mixerRig=makeTruck(-4.9,.2,'mixer');makeTruck(4.9,-4.1,'dump');
   // Human scale worker figures, helmets and reflective vests
-  const skin=mat(0xb98763),vest=mat(0xe18b32,.65),pants=mat(0x35443e),helmet=mat(0xe4bd55,.45);
-  const workers=[];
-  function worker(x,z,phase){
-   const g=new THREE.Group();g.position.set(x,.18,z);site.add(g);
-   const torso=box(g,.34,.62,.22,vest,0,1.0,0);const head=cyl(g,.16,.16,.28,skin,0,1.48,0,12);
-   cyl(g,.2,.2,.12,helmet,0,1.67,0,14);
-   const left=box(g,.13,.5,.14,vest,-.25,1.02,0);left.rotation.z=-.2;
-   const right=box(g,.13,.5,.14,vest,.25,1.02,0);right.rotation.z=.2;
-   const leg1=box(g,.14,.52,.16,pants,-.1,.43,0),leg2=box(g,.14,.52,.16,pants,.1,.43,0);
-   workers.push({g,leg1,leg2,phase});return g;
-  }
   worker(-3.7,3.1,0);worker(-1.5,-4.7,1.7);worker(3.1,-2.8,3.1);worker(1.5,4.7,4.4);
   // Work lights, concrete blocks and striped warning bollards
   for(let x of [-6.3,6.3])for(let z of [-5.5,5.5]){cyl(site,.11,.11,.75,mat(0xd04b36),x,.45,z,10);cyl(site,.13,.13,.13,helmet,x,.85,z,10)}
@@ -306,7 +305,7 @@ function initScene(){
   box(site,4.2,1.5,3.1,mat(0x9aab9d),0,.85,0);box(site,4.3,.12,3.2,mat(0x42554a),0,1.65,0);
   box(site,1.1,.75,.04,glass,-.7,1,1.57,false);box(site,1.1,.75,.04,glass,.7,1,1.57,false);
   for(let i=0;i<3;i++)box(site,1.6,.18,.7,wood,-4,.3,-3+i*.25,false);
-  const crane= new THREE.Group();crane.position.set(4,0,-1);site.add(crane);box(crane,.3,8,.3,mat(0xd5a33f),0,4,0);box(crane,7,.2,.25,mat(0xd5a33f),1,8,0);
+  craneRig=new THREE.Group();craneRig.position.set(4,0,-1);site.add(craneRig);box(craneRig,.3,8,.3,mat(0xd5a33f),0,4,0);box(craneRig,7,.2,.25,mat(0xd5a33f),1,8,0);
   worker(-2,3,0);worker(2,-3,2);
  }
  // Small surrounding green spaces and trees
@@ -321,9 +320,9 @@ function initScene(){
  function loop(){
   if(!host.isConnected){renderer.dispose();return}
   requestAnimationFrame(loop);const t=clock.getElapsedTime();
-  if(typeof crane!=='undefined'&&crane.children.length)crane.rotation.y=Math.sin(t*.18)*.3;
-  if(typeof excavator!=='undefined'){excavator.rotation.y=Math.sin(t*.35)*.08;arm1.rotation.z=-.38+Math.sin(t*.8)*.08;arm2.rotation.z=.48+Math.sin(t*.8+.7)*.12;bucket.rotation.z=-.3+Math.sin(t*.8+1.2)*.12}
-  if(typeof mixer!=='undefined')mixer.rotation.y=Math.sin(t*.22)*.035;
+  if(craneRig)craneRig.rotation.y=Math.sin(t*.18)*.3;
+  if(excavatorRig){excavatorRig.rotation.y=Math.sin(t*.35)*.08;excavatorArm1.rotation.z=-.38+Math.sin(t*.8)*.08;excavatorArm2.rotation.z=.48+Math.sin(t*.8+.7)*.12;excavatorBucket.rotation.z=-.3+Math.sin(t*.8+1.2)*.12}
+  if(mixerRig)mixerRig.rotation.y=Math.sin(t*.22)*.035;
   workers.forEach(w=>{const swing=Math.sin(t*2+w.phase)*.14;w.leg1.rotation.x=swing;w.leg2.rotation.x=-swing;w.g.position.y=.18+Math.abs(Math.sin(t*2+w.phase))*.025});
   camera.position.set(Math.sin(rot+.68)*17/zoom,9.5,Math.cos(rot+.68)*17/zoom);camera.lookAt(0,2.2,0);renderer.render(scene,camera);
  }
