@@ -931,15 +931,8 @@ updateHero = dt => {
 const baseHurtHero = hurtHero;
 hurtHero = dmg => { if (!(p && p.roll > 0)) baseHurtHero(dmg); };
 
-async function boot() {
-  // Karakter modelleri yavaş veya erişilemez olsa da oyun açılabilsin.
-  const modelResults = await Promise.allSettled([
-    load('soldier', 'https://gobkit.com/freebies/human022/FrontlineRifleman.glb'),
-    load('robot', 'https://gobkit.com/freebies/human022/BlackOpsOperator.glb'),
-    load('leader', 'https://gobkit.com/freebies/human022/AssaultTeamLeader.glb')
-  ]);
-  const failedModels = modelResults.filter(r => r.status === 'rejected').length;
-  if (failedModels) console.warn(failedModels + ' karakter modeli yüklenemedi; görünür yedek karakter kullanılacak.');
+function boot() {
+  // Oyunu harici GLB dosyalarını bekletmeden başlat: önce yerleşik yedek asker.
   hero = actor('soldier');
   gun = makeGun(hero.root, .8);
   makeBarrels();
@@ -950,8 +943,34 @@ async function boot() {
     frame(dt);
   });
   menu(`<h1>🎖️ SON HAT</h1><p>8 dalgayı püskürt.<br>Siper al, mermini say, varilleri kullan.<br><br>Rekor: ${best}</p>`, [['Göreve Başla', start]]);
+
+  // Modeller arka planda indirilir; bağlantı yavaşsa oyun/menü kilitlenmez.
+  Promise.allSettled([
+    load('soldier', 'https://gobkit.com/freebies/human022/FrontlineRifleman.glb'),
+    load('robot', 'https://gobkit.com/freebies/human022/BlackOpsOperator.glb'),
+    load('leader', 'https://gobkit.com/freebies/human022/AssaultTeamLeader.glb')
+  ]).then(results => {
+    const failed = results.filter(r => r.status === 'rejected').length;
+    if (failed) console.warn(failed + ' karakter modeli alınamadı; yedek karakterlerle devam ediliyor.');
+    // Oyuncu modeli sonradan geldiyse aktif oyunu sıfırlamadan değiştir.
+    if (results[0].status === 'fulfilled' && hero) {
+      const old = hero;
+      const pos = old.root.position.clone();
+      const rot = old.root.rotation.clone();
+      old.remove();
+      hero = actor('soldier');
+      hero.root.position.copy(pos);
+      hero.root.rotation.copy(rot);
+      gun = makeGun(hero.root, .8);
+    }
+  }).catch(error => console.warn('Arka plan model yüklemesi tamamlanamadı:', error));
 }
-boot();
+try { boot(); }
+catch (error) {
+  console.error('Oyun başlatılamadı:', error);
+  $('menu').style.display = 'flex';
+  $('menu').innerHTML = '<h2>Oyun başlatılamadı</h2><p>Sayfayı yenileyip tekrar deneyin.</p>';
+}
 </script>
 </body>
 </html>
