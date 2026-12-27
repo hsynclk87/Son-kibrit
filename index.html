@@ -1,976 +1,213 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Son Hat</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111713">
+<title>Son Hat — Karakter Sunumu</title>
 <style>
-  body { margin:0; overflow:hidden; background:#0b0e12; color:#fff; font-family:system-ui,sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
-  canvas { display:block; }
-  #fx { position:fixed; inset:0; pointer-events:none; }
-  #hud { position:fixed; top:10px; left:10px; right:10px; display:flex; justify-content:space-between; pointer-events:none; text-shadow:0 2px 4px #000; line-height:1.6; }
-  #btns { position:fixed; right:10px; top:35%; display:flex; flex-direction:column; gap:10px; }
-  #btns button { width:62px; height:62px; border-radius:50%; border:2px solid #fff8; background:#0008; color:#fff; font-size:20px; }
-  #hurt { position:fixed; inset:0; pointer-events:none; box-shadow:inset 0 0 120px #f00; opacity:0; }
-  #menu { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:safe center; align-items:center; overflow:auto; background:#0b0e12d8; text-align:center; padding:16px; box-sizing:border-box; touch-action:pan-y; }
-  #menu button { width:100%; max-width:320px; margin:5px; padding:14px; font-size:15px; color:#fff; background:#1d2733; border:1px solid #e0a040; border-radius:10px; }
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#aab4ad;color:#f4f2e9}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(16px,3vw,34px)}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.brand{display:flex;flex-direction:column;gap:5px;text-shadow:0 2px 18px #1118}
+.kicker{font-size:10px;letter-spacing:.28em;font-weight:800;color:#e8d9b9}
+h1{margin:0;font-size:clamp(24px,4vw,42px);letter-spacing:.09em;font-weight:850}
+.sub{font-size:12px;color:#f1eee3b8;letter-spacing:.08em}
+.status{pointer-events:auto;border:1px solid #ffffff38;background:#17201bbd;backdrop-filter:blur(12px);border-radius:999px;padding:9px 13px;font-size:11px;letter-spacing:.08em;color:#e8e3d5;display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;background:#e5b96e;box-shadow:0 0 12px #e5b96e}
+.bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.panel{pointer-events:auto;background:linear-gradient(135deg,#101713d9,#1c2820b8);border:1px solid #ffffff25;box-shadow:0 14px 50px #1113;backdrop-filter:blur(16px);border-radius:16px;padding:13px 15px;max-width:min(520px,100%)}
+.panel-title{font-size:10px;letter-spacing:.2em;color:#d7bd8b;font-weight:800;margin-bottom:9px}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid #ffffff32;border-radius:9px;padding:9px 13px;background:#ffffff0d;color:#f3f0e7;font-size:12px;transition:.18s}
+button:hover,button.active{background:#b18c55;color:#151711;border-color:#d4b47d}
+.hint{pointer-events:none;text-align:right;color:#f5f2e9b9;font-size:11px;line-height:1.7;text-shadow:0 2px 8px #111b}
+#loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;border-radius:12px;background:#111b;color:#fff;font-size:13px;letter-spacing:.04em;pointer-events:none;box-shadow:0 8px 40px #0003}
+#loading.hidden{display:none}
+#credit{font-size:10px;color:#e9e2d3a6;margin-top:9px}
+@media(max-width:600px){#ui{padding:14px}.sub{max-width:210px;line-height:1.5}.status{font-size:9px;padding:8px 10px}.bottom{align-items:flex-end}.panel{padding:11px;max-width:78%}.hint{font-size:9px;max-width:100px}button{padding:8px 10px;font-size:11px}}
 </style>
 <script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
 </head>
 <body>
-<canvas id="fx"></canvas>
-<div id="hurt"></div>
-<div id="hud"><div id="left"></div><div id="right" style="text-align:right"></div></div>
-<div id="btns"><button id="reload">🔄</button><button id="nade">💣</button><button id="swap">🔫</button></div>
-<div id="menu">Modeller yükleniyor...</div>
-
+<div id="ui">
+ <div class="top">
+  <div class="brand"><div class="kicker">SON HAT / CHARACTER STUDY 01</div><h1>FRONTLINE</h1><div class="sub">Açık arazi · Tek karakter · Gerçek zamanlı 3D sunum</div></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="state">MODEL BEKLENİYOR</span></div>
+ </div>
+ <div class="bottom">
+  <div class="panel"><div class="panel-title">KARAKTER ANİMASYONU</div><div class="actions" id="clips"><button class="active" disabled>Model yükleniyor</button></div><div id="credit">Sürükle: kamerayı döndür · Tekerlek / iki parmak: yakınlaştır</div></div>
+  <div class="hint">360° KARAKTER İNCELEMESİ<br>DRAG TO ORBIT · PINCH TO ZOOM</div>
+ </div>
+</div>
+<div id="loading">Asker modeli yükleniyor…</div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const $ = id => document.getElementById(id);
-const fx = $('fx'), g2 = fx.getContext('2d');
-const LIMIT = 21;
-
-// ---------- Sahne ----------
-const renderer = new THREE.WebGLRenderer({ antialias:true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xb4beb7);
+scene.fog=new THREE.FogExp2(0xb4beb7,.0038);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,500);
+camera.position.set(3.25,2.15,6.7);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setClearColor(0xb4beb7);
 document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9ba9a5);
-scene.fog = new THREE.FogExp2(0x9ba9a5, .018);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
-const camera = new THREE.PerspectiveCamera(48, 1, .1, 100);
-let zoom = 1;
-function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  fx.width = innerWidth; fx.height = innerHeight;
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  zoom = camera.aspect < 1 ? 1.35 : 1;
-}
-addEventListener('resize', resize);
-resize();
 
-const CDN = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/';
-new RGBELoader().load(CDN + 'equirectangular/royal_esplanade_1k.hdr', hdr => {
-  hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr;
-}, undefined, error => console.warn('HDR yüklenemedi; yedek ortam ışığı korunuyor.', error));
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .28, .35, .88));
-composer.addPass(new OutputPass());
-const rawRender = renderer.render.bind(renderer);
-let composing = false;
-renderer.render = (s, c) => {
-  if (composing) return rawRender(s, c);
-  composing = true;
-  try { composer.render(); } finally { composing = false; }
-};
-addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
+new RGBELoader().load('https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/equirectangular/royal_esplanade_1k.hdr',hdr=>{
+ hdr.mapping=THREE.EquirectangularReflectionMapping;
+ const env=pmrem.fromEquirectangular(hdr);
+ scene.environment=env.texture; hdr.dispose(); env.dispose(); pmrem.dispose();
+},undefined,()=>{});
 
-const sun = new THREE.DirectionalLight(0xffe6c8, 1.45);
-sun.position.set(-9, 16, 8);
-sun.castShadow = true;
-sun.shadow.radius = 7;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left:-28, right:28, top:28, bottom:-28 });
-sun.shadow.bias = -.001;
-scene.add(sun, new THREE.HemisphereLight(0xc7d9e4, 0x59604e, 1.05));
-const fill = new THREE.DirectionalLight(0xb8c9d2, .42);
-fill.position.set(8, 7, -12);
-scene.add(fill);
-const flash = new THREE.PointLight(0xffc27a, 0, 12);
-scene.add(flash);
+const hemi=new THREE.HemisphereLight(0xe6eff0,0x686c5d,1.35);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe4c2,3.0);
+sun.position.set(-5,11,7);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-12;sun.shadow.camera.right=12;sun.shadow.camera.top=12;sun.shadow.camera.bottom=-12;
+sun.shadow.camera.near=.5;sun.shadow.camera.far=35;sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;
+sun.shadow.radius=4;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xc4d8e7,1.0);fill.position.set(7,5,-6);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffd39a,1.4);rim.position.set(1,5,-8);scene.add(rim);
 
-// ---------- Dünya ----------
-function noiseTex(base, repeat) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 5000; i++) {
-    g.fillStyle = Math.random() < .5 ? '#0002' : '#fff1';
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-  }
-  g.strokeStyle = '#0006'; g.lineWidth = 4; g.strokeRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat, repeat);
-  return t;
+function hash(x,z){const n=Math.sin(x*127.1+z*311.7)*43758.5453;return n-Math.floor(n)}
+function height(x,z){return Math.sin(x*.075)*.22+Math.cos(z*.09)*.18+Math.sin((x+z)*.035)*.24}
+const size=260,segments=180;
+const geo=new THREE.PlaneGeometry(size,size,segments,segments);geo.rotateX(-Math.PI/2);
+const pos=geo.attributes.position,colors=[];
+const c1=new THREE.Color(0x777b6c),c2=new THREE.Color(0x9b9a83),c3=new THREE.Color(0x666e5d);
+for(let i=0;i<pos.count;i++){
+ const x=pos.getX(i),z=pos.getZ(i),h=height(x,z);
+ pos.setY(i,h);
+ const n=hash(Math.floor(x*2),Math.floor(z*2));
+ const c=c1.clone().lerp(c2,THREE.MathUtils.clamp(.35+h*.35+n*.22,0,1));
+ if(n>.82)c.lerp(c3,.3);
+ colors.push(c.r,c.g,c.b);
 }
-const std = o => new THREE.MeshStandardMaterial({ roughness:.88, envMapIntensity:.7, ...o });
-const softMat = (color, roughness=.92) => new THREE.MeshStandardMaterial({ color, roughness, metalness:.02 });
-const RoundedBox = RoundedBoxGeometry;
-function softBox(parent, w, h, d, color, x, y, z, radius=.12) {
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new RoundedBox(w, h, d, 5, radius), softMat(color));
-  body.castShadow = body.receiveShadow = true;
-  group.add(body); group.position.set(x,y,z); parent.add(group); return group;
-}
-function addPebble(x,z,scale=1,color=0x77796f) {
-  const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1,1), softMat(color));
-  m.scale.set(scale*.9,scale*.42,scale*.7); m.position.set(x,scale*.18,z);
-  m.rotation.set(Math.random()*.4,Math.random()*6,Math.random()*.3);
-  m.castShadow=true; m.receiveShadow=true; scene.add(m);
-}
-function mesh(geo, material, x, y, z, parent = scene) {
-  const m = new THREE.Mesh(geo, material);
-  m.position.set(x, y, z);
-  m.castShadow = m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-const Box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-const Cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 20);
+geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0});
+const ground=new THREE.Mesh(geo,groundMat);ground.receiveShadow=true;scene.add(ground);
 
-const floorTex = noiseTex('#77786f', 9);
-floorTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const floor = mesh(new THREE.PlaneGeometry(44, 44), std({ map:floorTex, roughness:1 }), 0, 0, 0);
-floor.rotation.x = -Math.PI / 2;
-const concrete = std({ map:noiseTex('#a09b8e', 1), roughness:.96 });
-for (const s of [-22, 22]) {
-  mesh(Box(45, 2, 1), concrete, 0, 1, s);
-  mesh(Box(1, 2, 45), concrete, s, 1, 0);
+// İnce, doğal zemin tanesi: procedurally generated canvas texture.
+const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+const ctx=canvas.getContext('2d');ctx.fillStyle='#858574';ctx.fillRect(0,0,512,512);
+for(let i=0;i<16000;i++){const v=Math.random()>.5?255:35;ctx.fillStyle='rgba('+v+','+v+','+v+','+(Math.random()*.12)+')';ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2)}
+const groundTex=new THREE.CanvasTexture(canvas);groundTex.wrapS=groundTex.wrapT=THREE.RepeatWrapping;groundTex.repeat.set(34,34);groundTex.colorSpace=THREE.SRGBColorSpace;groundTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+groundMat.map=groundTex;groundMat.needsUpdate=true;
+
+// Soft contact shadow under the character.
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=256;
+const sc=shadowCanvas.getContext('2d'),grad=sc.createRadialGradient(128,128,8,128,128,124);
+grad.addColorStop(0,'rgba(12,15,12,.34)');grad.addColorStop(.45,'rgba(12,15,12,.17)');grad.addColorStop(1,'rgba(12,15,12,0)');
+sc.fillStyle=grad;sc.fillRect(0,0,256,256);
+const shadowTex=new THREE.CanvasTexture(shadowCanvas);
+const contact=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.8),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));
+contact.rotation.x=-Math.PI/2;contact.position.y=height(0,0)+.012;scene.add(contact);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0,1.0,0);controls.enableDamping=true;controls.dampingFactor=.055;
+controls.minDistance=2.6;controls.maxDistance=12;controls.minPolarAngle=.25;controls.maxPolarAngle=1.48;
+controls.autoRotate=false;controls.enablePan=false;controls.rotateSpeed=.65;controls.zoomSpeed=.8;
+
+const root=new THREE.Group();root.position.y=height(0,0);scene.add(root);
+let mixer=null,activeAction=null,modelReady=false;
+const loader=new GLTFLoader();
+function showFallback(){
+ const mat=new THREE.MeshStandardMaterial({color:0x59664a,roughness:.85});
+ const dark=new THREE.MeshStandardMaterial({color:0x252a25,roughness:.55});
+ const skin=new THREE.MeshStandardMaterial({color:0x987b63,roughness:.8});
+ const add=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;root.add(o);return o};
+ add(new THREE.CapsuleGeometry(.27,.65,6,10),mat,0,1.12,0);
+ add(new THREE.SphereGeometry(.22,16,12),skin,0,1.72,0);
+ add(new THREE.SphereGeometry(.24,16,12),dark,0,1.84,0);
+ add(new THREE.CapsuleGeometry(.105,.65,5,8),mat,-.37,1.15,0);
+ add(new THREE.CapsuleGeometry(.105,.65,5,8),mat,.37,1.15,0);
+ add(new THREE.CapsuleGeometry(.13,.7,5,8),dark,-.16,.42,0);
+ add(new THREE.CapsuleGeometry(.13,.7,5,8),dark,.16,.42,0);
+ const rifle=add(new THREE.BoxGeometry(.09,.09,.9),dark,.32,1.25,.35);rifle.rotation.x=-.1;
 }
-const crateMat = std({ map:noiseTex('#927657', 1), roughness:.95 });
-const textureLoader = new THREE.TextureLoader();
-function tex(file, rx=1, ry=1, isColor=false) {
-  const t = textureLoader.load(CDN + file);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  if (isColor) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+function selectClip(action,name,button){
+ if(!action)return;
+ if(activeAction&&activeAction!==action)activeAction.fadeOut(.22);
+ action.reset().fadeIn(.22).play();
+ action.setLoop(THREE.LoopRepeat,Infinity);
+ activeAction=action;
+ document.querySelectorAll('#clips button').forEach(b=>b.classList.toggle('active',b===button));
 }
-function dress(material, name, rx, ry) {
-  material.map = tex(name + '_diffuse.jpg', rx, ry, true);
-  material.bumpMap = tex(name + '_bump.jpg', rx, ry);
-  material.roughnessMap = tex(name + '_roughness.jpg', rx, ry);
-  material.bumpScale = .22; material.needsUpdate = true;
-}
-dress(crateMat, 'hardwood2', 2, 2);
-dress(concrete, 'brick', 6, 1);
-crateMat.map = tex('crate.gif', 1, 1, true);
-const metal = std({ color:0x454b4b, metalness:.48, roughness:.58 });
-const sandMat = softMat(0x9a927d);
-const mossMat = softMat(0x687b64);
-// Siperler: [x, z, genişlik, derinlik]
-const covers = [[-8,-6,3,1.4], [7,-8,1.4,3], [9,6,3,1.4], [-7,8,1.4,3], [0,-13,5,1], [0,13,5,1], [-14,0,1,5], [14,0,1,5]]
-  .map(([x, z, w, d], i) => {
-    const mat = i < 4 ? crateMat : concrete;
-    const prop = softBox(scene,w,1.35,d,i < 4 ? 0x8c755b : 0x96958b,x,.68,z,.16);
-    // Siper yüzeyine yumuşak kumaş kum torbası dizisi
-    const count = Math.max(2,Math.floor((w+d)*1.1));
-    for(let j=0;j<count;j++){
-      const t = (j/(count-1)-.5);
-      const alongX = w >= d;
-      const bag = new THREE.Mesh(new THREE.SphereGeometry(.34,14,10),sandMat);
-      bag.scale.set(alongX?.9:.72,.62,alongX?.72:.9);
-      bag.position.set(x+(alongX?t*w*.72:0),1.25,z+(alongX?0:t*d*.72));
-      bag.castShadow=true; bag.receiveShadow=true; scene.add(bag);
-    }
-    return { x, z, hw:w / 2, hd:d / 2 };
+function setupModel(gltf){
+ const model=gltf.scene;
+ model.traverse(o=>{
+  if(!o.isMesh)return;
+  o.castShadow=true;o.receiveShadow=true;
+  o.frustumCulled=false;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  mats.forEach(m=>{if(!m)return;m.envMapIntensity=1.25;if(m.roughness!==undefined)m.roughness=Math.max(.3,Math.min(1,m.roughness));m.needsUpdate=true});
+ });
+ const bounds=new THREE.Box3().setFromObject(model),dimensions=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ if(dimensions.y<.1)throw new Error('Karakter modeli ölçüleri geçersiz');
+ const fit=1.86/dimensions.y;
+ model.scale.setScalar(fit);
+ model.position.set(-center.x*fit,-bounds.min.y*fit,-center.z*fit);
+ root.add(model);
+ mixer=new THREE.AnimationMixer(model);
+ const clips=gltf.animations||[];
+ const buttons=$('clips');buttons.innerHTML='';
+ if(!clips.length){buttons.innerHTML='<span style="font-size:12px;color:#ddd">Model animasyonu bulunamadı</span>'}
+ else{
+  const preferred=['idle','walk','run','combat idle','rifle idle','aim','salute'];
+  const ordered=[...clips].sort((a,b)=>{
+   const rank=n=>{const i=preferred.findIndex(p=>n.toLowerCase().includes(p));return i<0?99:i};
+   return rank(a.name)-rank(b.name);
   });
-// Dağılmış taşlar, ot kümeleri ve küçük çevre detayları
-for(let i=0;i<58;i++){
-  const x=(Math.random()-.5)*40, z=(Math.random()-.5)*40;
-  if(covers.some(c=>Math.abs(x-c.x)<c.hw+1&&Math.abs(z-c.z)<c.hd+1)) continue;
-  addPebble(x,z,.12+Math.random()*.28, i%3?0x77796f:0x8b806d);
-}
-for(let i=0;i<34;i++){
-  const x=(Math.random()-.5)*40, z=(Math.random()-.5)*40;
-  const tuft=new THREE.Group(); tuft.position.set(x,0,z);
-  for(let j=0;j<4;j++){
-    const blade=new THREE.Mesh(new THREE.ConeGeometry(.055,.35+Math.random()*.2,5),mossMat);
-    blade.position.set((Math.random()-.5)*.2,.17,(Math.random()-.5)*.2);
-    blade.rotation.z=(Math.random()-.5)*.65; tuft.add(blade);
-  }
-  scene.add(tuft);
-}
-const barrelMat = std({ color:0x8c6c55, metalness:.22, roughness:.72 });
-let barrels = [];
-function makeBarrels() {
-  barrels.forEach(b => scene.remove(b.mesh));
-  barrels = [[-4,-10], [11,-3], [4,10], [-11,4], [15,14], [-15,-14]].map(([x, z]) => {
-    const group=new THREE.Group(); group.position.set(x,0,z); scene.add(group);
-    const body=new THREE.Mesh(new THREE.CylinderGeometry(.48,.52,1.16,32,1),barrelMat);
-    body.position.y=.58; body.castShadow=body.receiveShadow=true; group.add(body);
-    for(const y of [.18,.92]){
-      const rim=new THREE.Mesh(new THREE.TorusGeometry(.49,.035,8,32),metal);
-      rim.rotation.x=Math.PI/2; rim.position.y=y; group.add(rim);
-    }
-    return {x,z,hp:30,mesh:group};
+  ordered.slice(0,6).forEach((clip,i)=>{
+   const action=mixer.clipAction(clip),b=document.createElement('button');
+   b.textContent=clip.name.replace(/[_-]/g,' ');b.onclick=()=>selectClip(action,clip.name,b);buttons.append(b);
+   if(i===0||clip.name.toLowerCase().includes('idle')){if(!activeAction||clip.name.toLowerCase().includes('idle'))selectClip(action,clip.name,b)}
   });
+ }
+ modelReady=true;
+ $('state').textContent='KARAKTER YÜKLENDİ';$('dot').style.background='#8bd19b';$('dot').style.boxShadow='0 0 12px #8bd19b';
+ $('loading').classList.add('hidden');
 }
-
-// ---------- İnsansı modeller ----------
-const assets = {};
-async function load(name, url) {
-  try {
-    const gltf = await new GLTFLoader().loadAsync(url);
-    if (!gltf.scene) throw new Error('GLB içinde sahne bulunamadı');
-    assets[name] = gltf;
-    console.info('Karakter modeli yüklendi:', name, gltf.animations.map(a => a.name));
-    return gltf;
-  } catch (error) {
-    console.error('Karakter modeli yüklenemedi:', name, url, error);
-    throw error;
-  }
-}
-function actor(name, color, scale = 1) {
-  const root = new THREE.Group(), mats = [], actions = {};
-  let model, mixer, current;
-  if (assets[name]) {
-    model = clone(assets[name].scene);
-    model.traverse(o => {
-      if (!o.isMesh) return;
-      o.material = o.material.clone();
-      if (color && !o.material.map) o.material.color.set(color);
-      // Daha doğal yüzeyler: dokuları koru, metal/üniforma ayrımını belirginleştir.
-      o.material.roughness = Math.min(1, Math.max(.28, o.material.roughness ?? .72));
-      o.material.metalness = Math.min(.35, o.material.metalness ?? .05);
-      o.material.envMapIntensity = 1.15;
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false;
-      mats.push(o.material);
-    });
-    // Kaynak modelin pivot/ölçeği farklı olsa da karakteri görünür oyun boyutuna getir.
-    const bounds = new THREE.Box3().setFromObject(model);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    if (size.y > 0.001) {
-      const fit = 1.8 / size.y;
-      model.scale.setScalar(fit);
-      model.position.set(-center.x * fit, -bounds.min.y * fit, -center.z * fit);
-    }
-    // Gobkit asker modelleri yerel +Z yönüne bakar; ek 180 derece dönüş gerekmez.
-    mixer = new THREE.AnimationMixer(model);
-    assets[name].animations.forEach(a => actions[a.name.toLowerCase()] = mixer.clipAction(a));
-  } else {
-    const m = std({ color:color || 0x556b2f });
-    mats.push(m);
-    model = new THREE.Group();
-    mesh(new THREE.CapsuleGeometry(.35, 1), m, 0, .9, 0, model);
-  }
-  root.add(model);
-  root.scale.setScalar(scale);
-  scene.add(root);
-  return {
-    root, mats,
-    play(n) {
-      if (!actions[n] || current === n) return;
-      actions[current]?.fadeOut(.2);
-      actions[n].reset().fadeIn(.2);
-      actions[n].setLoop(n === 'death' ? THREE.LoopOnce : THREE.LoopRepeat, n === 'death' ? 1 : Infinity);
-      actions[n].clampWhenFinished = n === 'death';
-      actions[n].play();
-      current = n;
-    },
-    tick: dt => mixer?.update(dt),
-    remove() { scene.remove(root); mats.forEach(m => m.dispose()); }
-  };
-}
-function makeGun(parent, length) {
-  const g = new THREE.Group();
-  const receiver = std({ color:0x171b20, metalness:.82, roughness:.28 });
-  const polymer = std({ color:0x24201b, roughness:.82 });
-  const steel = std({ color:0x555b60, metalness:.95, roughness:.22 });
-  mesh(Box(.16, .19, length * .72), receiver, 0, 0, length * .38, g);
-  mesh(Box(.055, .055, length * .9), steel, 0, .105, length * .43, g);
-  mesh(Cyl(.035, length * .48), steel, 0, .015, length * .78, g).rotation.x = Math.PI / 2;
-  mesh(Box(.085, .27, .16), polymer, 0, -.19, .2, g);
-  mesh(Box(.13, .12, .22), polymer, 0, -.015, -.09, g);
-  mesh(Box(.045, .035, .22), steel, 0, .125, .22, g);
-  mesh(Box(.035, .07, .045), steel, 0, .16, .24, g);
-  g.position.set(.18, 1.25, .15);
-  parent.add(g);
-  return g;
-}
-
-// ---------- Parçacıklar ----------
-const dummy = new THREE.Object3D(), tint = new THREE.Color();
-const partMesh = new THREE.InstancedMesh(Box(.08, .08, .08), new THREE.MeshBasicMaterial(), 800);
-partMesh.setColorAt(0, tint.set(0xffffff));
-partMesh.frustumCulled = false;
-partMesh.count = 0;
-scene.add(partMesh);
-let parts = [];
-function burst(x, y, z, color, n, power = 6) {
-  for (let i = 0; i < n; i++)
-    parts.push({ x, y, z, color, vx:(Math.random() - .5) * power, vy:Math.random() * power, vz:(Math.random() - .5) * power, t:.4 + Math.random() * .4 });
-}
-
-// ---------- Veriler ----------
-const guns = [
-  { name:'Tüfek', mag:30, stock:180, rate:.11, dmg:17, pellets:1, spread:.025, bloom:.018, reload:1.6, range:24, kick:.08, len:.8 },
-  { name:'Pompalı', mag:7, stock:35, rate:.75, dmg:13, pellets:9, spread:.2, bloom:.05, reload:2.2, range:11, kick:.3, len:.7 },
-  { name:'Keskin', mag:5, stock:25, rate:1.1, dmg:110, pellets:1, spread:.004, bloom:.08, reload:2.5, range:40, kick:.4, len:1.2 }
-];
-const kinds = {
-  runner:  { hp:50, speed:4.2, color:0xd89080, scale:.95, score:100 },
-  gunner:  { hp:70, speed:2.4, color:0x8099c0, scale:1, score:150 },
-  heavy:   { hp:260, speed:1.5, color:0xc0a060, scale:1.35, score:400 },
-  boss:    { hp:1600, speed:1.7, color:0x905060, scale:2, score:3000 }
-};
-
-let p, hero, gun, foes = [], corpses = [], bullets = [], nades = [], drops = [];
-let state = 'menu', wave = 0, queue = [], spawnT = 0, score = 0, shake = 0, time = 0, best = 0;
-let focusT = 0, meter = 0;
-try { best = +localStorage.getItem('sonHatBest') || 0; } catch {}
-
-// ---------- Ses ----------
-let ac, noise, master, reverb, audioReady = false, sfxLoading = false;
-const sfxBuffers = {};
-const sfxUrls = {
-  shotgun:'https://raw.githubusercontent.com/transitive-bullshit/ai-safety-doom/main/public/game/audio/rlhf-shotgun.wav',
-  pump:'https://raw.githubusercontent.com/transitive-bullshit/ai-safety-doom/main/public/game/audio/sources/springyspringo-pump.wav'
-};
-async function loadSfx() {
-  if (!ac || sfxLoading) return;
-  sfxLoading = true;
-  for (const [name, url] of Object.entries(sfxUrls)) {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('SFX download failed');
-      sfxBuffers[name] = await ac.decodeAudioData(await response.arrayBuffer());
-    } catch (e) { console.warn('Ses dosyası yüklenemedi:', name, e); }
-  }
-  sfxLoading = false;
-}
-function playSfx(name, rate = 1, volume = .8) {
-  if (!ac || !audioReady || !sfxBuffers[name]) return false;
-  const source = ac.createBufferSource(), gain = ac.createGain();
-  source.buffer = sfxBuffers[name]; source.playbackRate.value = rate;
-  gain.gain.value = volume;
-  source.connect(gain); gain.connect(master); gain.connect(reverb);
-  source.start();
-  return true;
-}
-function initAudio() {
-  if (!ac) {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    master = ac.createGain(); master.gain.value = .78;
-    const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 4;
-    comp.attack.value = .003; comp.release.value = .22;
-    const seconds = 1.35, impulse = ac.createBuffer(2, ac.sampleRate * seconds, ac.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = impulse.getChannelData(ch);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.8);
-    }
-    reverb = ac.createConvolver(); reverb.buffer = impulse;
-    const wet = ac.createGain(); wet.gain.value = .2;
-    master.connect(comp).connect(ac.destination);
-    reverb.connect(wet).connect(comp);
-    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
-  ac.resume();
-  audioReady = true;
-  loadSfx();
-}
-function bang(freq, len, vol) {
-  if (!ac || !audioReady) return;
-  const t = ac.currentTime;
-  // Keskin mekanik çatlama + düşük frekanslı gövde + kısa ortam yankısı.
-  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain();
-  s.buffer = noise; f.type = 'lowpass';
-  f.frequency.setValueAtTime(Math.min(9500, freq * 2.8), t);
-  f.frequency.exponentialRampToValueAtTime(Math.max(180, freq * .28), t + Math.max(.06, len));
-  a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(Math.max(.0002, vol), t + .004);
-  a.gain.exponentialRampToValueAtTime(.0001, t + Math.max(.08, len));
-  s.connect(f).connect(a); a.connect(master); a.connect(reverb);
-  s.start(t); s.stop(t + Math.max(.08, len));
-  const osc = ac.createOscillator(), low = ac.createBiquadFilter(), thump = ac.createGain();
-  osc.type = 'sine'; osc.frequency.setValueAtTime(Math.max(38, freq * .075), t);
-  osc.frequency.exponentialRampToValueAtTime(34, t + .12);
-  thump.gain.setValueAtTime(vol * .7, t); thump.gain.exponentialRampToValueAtTime(.0001, t + .16);
-  low.type = 'lowpass'; low.frequency.value = 180;
-  osc.connect(low).connect(thump).connect(master);
-  osc.start(t); osc.stop(t + .17);
-}
-
-// ---------- Kontroller ----------
-let moveS = null, aimS = null, mouse = null, mouseDown = false;
-const keys = {};
-renderer.domElement.addEventListener('pointerdown', e => {
-  if (state !== 'play') return;
-  if (e.pointerType === 'mouse') { mouseDown = true; mouse = { x:e.clientX, y:e.clientY }; return; }
-  const s = { id:e.pointerId, x:e.clientX, y:e.clientY, dx:0, dy:0 };
-  if (e.clientX < innerWidth / 2) moveS ||= s; else aimS ||= s;
+loader.load('https://gobkit.com/freebies/human022/FrontlineRifleman.glb',gltf=>{
+ try{setupModel(gltf)}catch(e){console.error(e);showFallback();$('state').textContent='YEDEK MODEL';$('loading').textContent='Model biçimi okunamadı — yedek gösteriliyor';}
+},xhr=>{if(xhr.total){$('loading').textContent='Asker modeli yükleniyor… '+Math.round(xhr.loaded/xhr.total*100)+'%'}},err=>{
+ console.error('Asker modeli yüklenemedi',err);showFallback();$('state').textContent='YEDEK MODEL';$('dot').style.background='#e5b96e';$('loading').textContent='Model indirilemedi — yedek karakter gösteriliyor';
+ setTimeout(()=>$('loading').classList.add('hidden'),2400);
 });
-addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse') mouse = { x:e.clientX, y:e.clientY };
-  for (const s of [moveS, aimS]) {
-    if (s?.id !== e.pointerId) continue;
-    const dx = (e.clientX - s.x) / 55, dy = (e.clientY - s.y) / 55;
-    const l = Math.max(1, Math.hypot(dx, dy));
-    s.dx = dx / l; s.dy = dy / l;
-  }
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ controls.update();
+ if(mixer)mixer.update(dt);
+ // Keep the contact shadow aligned to the subtle terrain height.
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);
 });
-function release(e) {
-  if (e.pointerType === 'mouse') mouseDown = false;
-  if (moveS?.id === e.pointerId) moveS = null;
-  if (aimS?.id === e.pointerId) aimS = null;
-}
-addEventListener('pointerup', release);
-addEventListener('pointercancel', release);
-addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.repeat || state !== 'play') return;
-  if (e.code === 'KeyR') reload();
-  if (e.code === 'KeyG') throwNade();
-  if (e.code === 'KeyQ') swap();
-});
-addEventListener('keyup', e => keys[e.code] = false);
-for (const [id, fn] of [['reload', reload], ['nade', throwNade], ['swap', swap]])
-  $(id).onpointerdown = e => { e.preventDefault(); if (state === 'play') fn(); };
-
-// ---------- Çarpışma ----------
-function collide(o, r) {
-  o.x = Math.max(-LIMIT, Math.min(LIMIT, o.x));
-  o.z = Math.max(-LIMIT, Math.min(LIMIT, o.z));
-  for (const c of covers) {
-    const nx = Math.max(c.x - c.hw, Math.min(o.x, c.x + c.hw));
-    const nz = Math.max(c.z - c.hd, Math.min(o.z, c.z + c.hd));
-    const dx = o.x - nx, dz = o.z - nz, d = Math.hypot(dx, dz);
-    if (d > 0 && d < r) { o.x = nx + dx / d * r; o.z = nz + dz / d * r; }
-    else if (d === 0) o.z = c.z + (o.z < c.z ? -1 : 1) * (c.hd + r);
-  }
-}
-// Çizgi bir sipere çarpıyor mu?
-function blocked(x1, z1, x2, z2) {
-  return covers.some(c => {
-    let lo = 0, hi = 1;
-    for (const [a, d, min, max] of [[x1, x2 - x1, c.x - c.hw, c.x + c.hw], [z1, z2 - z1, c.z - c.hd, c.z + c.hd]]) {
-      if (Math.abs(d) < 1e-6) { if (a < min || a > max) return false; continue; }
-      const u = (min - a) / d, v = (max - a) / d;
-      lo = Math.max(lo, Math.min(u, v));
-      hi = Math.min(hi, Math.max(u, v));
-    }
-    return lo <= hi;
-  });
-}
-function segDist(px, pz, x1, z1, x2, z2) {
-  const dx = x2 - x1, dz = z2 - z1;
-  const u = Math.max(0, Math.min(1, ((px - x1) * dx + (pz - z1) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(px - x1 - dx * u, pz - z1 - dz * u);
-}
-
-// ---------- Silahlar ----------
-function reload() {
-  const w = guns[p.gun], a = p.ammo[p.gun];
-  if (p.reloading > 0 || a.mag === w.mag || a.stock === 0) return;
-  p.reloading = w.reload * p.reloadM;
-  if (p.gun === 1) {
-    if (!playSfx('pump', 1.05, .7)) bang(850, .22, .32);
-  } else bang(2500, .1, .15);
-}
-function swap() {
-  p.gun = (p.gun + 1) % guns.length;
-  p.reloading = 0; p.cool = .35; p.bloom = 0;
-  gun.scale.z = guns[p.gun].len / .8;
-  bang(1800, .12, .15);
-}
-function shoot() {
-  const w = guns[p.gun], a = p.ammo[p.gun];
-  if (p.cool > 0 || p.reloading > 0) return;
-  if (a.mag === 0) { reload(); return; }
-  a.mag--;
-  p.cool = w.rate;
-  const moving = Math.hypot(p.vx, p.vz) / 8;
-  const base = Math.atan2(p.ax, p.az);
-  for (let i = 0; i < w.pellets; i++) {
-    const angle = base + (Math.random() - .5) * 2 * (w.spread + p.bloom + moving * .04);
-    addBullet(p.x, p.z, angle, 55, w.dmg * p.dmg, w.range, true);
-  }
-  p.bloom = Math.min(.18, p.bloom + w.bloom);
-  p.recoil = w.kick;
-  shake = Math.max(shake, w.kick * .6);
-  flash.position.set(p.x + p.ax, 1.3, p.z + p.az);
-  flash.intensity = 30;
-  burst(p.x + p.az * -.18 + p.ax * .4, 1.3, p.z + p.ax * .18 + p.az * .4, 0xd4a23a, 1, 3);
-  // Kaydedilmiş gerçek atış kaydını her silah için farklı perde/şiddette kullan.
-  // Sentezlenmiş düşük frekans katmanı kaydın gövdesini destekler.
-  const recordedRate = p.gun === 0 ? 1.22 : p.gun === 1 ? .96 : .72;
-  const recordedVolume = p.gun === 1 ? .9 : .58;
-  if (!playSfx('shotgun', recordedRate + (Math.random() - .5) * .035, recordedVolume))
-    bang(p.gun === 0 ? 2200 : p.gun === 1 ? 900 : 3500, p.gun === 2 ? .35 : .2, .36);
-  else
-    bang(p.gun === 0 ? 1500 : p.gun === 1 ? 700 : 2800, .12, .12);
-}
-const tracerGeo = Box(.05, .05, .9);
-const friendly = new THREE.MeshBasicMaterial({ color:0xffe08a });
-const hostile = new THREE.MeshBasicMaterial({ color:0xff3322 });
-function addBullet(x, z, angle, speed, dmg, range, mine) {
-  const m = new THREE.Mesh(tracerGeo, mine ? friendly : hostile);
-  m.position.set(x, 1.25, z);
-  m.rotation.y = angle;
-  scene.add(m);
-  bullets.push({ x, z, vx:Math.sin(angle) * speed, vz:Math.cos(angle) * speed, dmg, left:range / speed, mine, m });
-}
-
-// ---------- Hasar ----------
-function hurtFoe(f, dmg, canCrit = true) {
-  if (f.hp <= 0) return;
-  const head = canCrit && Math.random() < p.crit;
-  if (head) dmg *= 2.5;
-  f.hp -= dmg;
-  f.flash = .08;
-  burst(f.x, 1.3 * f.k.scale, f.z, 0xffaa33, head ? 14 : 5);
-  if (head) f.label = .5;
-  if (f.hp > 0) return;
-  score += f.k.score;
-  meter = Math.min(100, meter + 12);
-  f.dead = 0;
-  f.a.play('death');
-  corpses.push(f);
-  burst(f.x, 1, f.z, 0x66ccff, 25);
-  if (Math.random() < .22 || f.type === 'heavy') addDrop(f.x, f.z, Math.random() < .4 ? 'med' : 'ammo');
-}
-function hurtHero(dmg) {
-  if (p.hp <= 0) return;
-  const soak = Math.min(p.armor, dmg);
-  p.armor -= soak;
-  p.hp -= dmg - soak;
-  p.calm = 0;
-  shake = Math.max(shake, .25);
-  $('hurt').style.opacity = .8;
-  bang(400, .2, .3);
-}
-function explode(x, z) {
-  burst(x, .5, z, 0xff6a00, 90, 14);
-  burst(x, .5, z, 0x555555, 40, 7);
-  flash.position.set(x, 2, z);
-  flash.intensity = 150;
-  shake = 1;
-  bang(500, .9, .8);
-  for (const f of foes) {
-    const d = Math.hypot(f.x - x, f.z - z);
-    if (d < 5 && !blocked(x, z, f.x, f.z)) hurtFoe(f, 220 * (1 - d / 6), false);
-  }
-  const d = Math.hypot(p.x - x, p.z - z);
-  if (d < 4 && !blocked(x, z, p.x, p.z)) hurtHero(60 * (1 - d / 5));
-  for (const b of barrels)
-    if (b.hp > 0 && Math.hypot(b.x - x, b.z - z) < 4) hurtBarrel(b, 99);
-}
-function hurtBarrel(b, dmg) {
-  if (b.hp <= 0) return;
-  b.hp -= dmg;
-  if (b.hp > 0) return;
-  scene.remove(b.mesh);
-  explode(b.x, b.z);
-}
-const nadeGeo = new THREE.SphereGeometry(.18, 12, 12);
-function throwNade() {
-  if (p.nades < 1) return;
-  p.nades--;
-  nades.push({ x:p.x, y:1.4, z:p.z, vx:p.ax * 11, vy:5, vz:p.az * 11, t:1.3, m:mesh(nadeGeo, metal, p.x, 1.4, p.z) });
-}
-function addDrop(x, z, type) {
-  const m = mesh(Box(.5, .35, .5), std({ color:type === 'med' ? 0x33dd66 : 0xddaa22, emissive:type === 'med' ? 0x116622 : 0x664400 }), x, .3, z);
-  drops.push({ x, z, type, m, t:15 });
-}
-
-// ---------- Dalgalar ----------
-function nextWave() {
-  wave++;
-  queue = [];
-  for (let i = 0; i < 4 + wave * 2; i++) {
-    const r = Math.random();
-    queue.push(wave > 2 && r < .12 ? 'heavy' : wave > 1 && r < .45 ? 'gunner' : 'runner');
-  }
-  if (wave === 8) queue.push('boss');
-  p.nades = 3;
-  state = 'play';
-  $('menu').style.display = 'none';
-}
-function spawn(type) {
-  const k = kinds[type];
-  let x, z;
-  do {
-    const side = Math.random() < .5 ? -20 : 20, along = Math.random() * 36 - 18;
-    [x, z] = Math.random() < .5 ? [side, along] : [along, side];
-  } while (Math.hypot(x - p.x, z - p.z) < 14);
-  const a = actor(type === 'boss' || type === 'heavy' ? 'leader' : 'robot', k.color, k.scale);
-  const hp = k.hp * (1 + wave * .08);
-  if (type !== 'runner') makeGun(a.root, .9).position.set(.22, 1.2, .2);
-  foes.push({ type, k, a, x, z, hp, max:hp, cool:1 + Math.random(), flash:0, label:0, side:Math.random() < .5 ? -1 : 1 });
-}
-
-// ---------- Güncelleme ----------
-function updateHero(dt) {
-  let mx = moveS ? moveS.dx : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  let mz = moveS ? moveS.dy : (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
-  const l = Math.hypot(mx, mz);
-  if (l > 1) { mx /= l; mz /= l; }
-  const firing = aimS || mouseDown;
-  const sprint = !firing && p.stamina > 0 && l > .1 && (keys.ShiftLeft || (moveS && l > .97));
-  p.stamina = Math.max(0, Math.min(100, p.stamina + (sprint ? -30 : 18) * dt));
-  const speed = (sprint ? 7.5 : firing ? 3.6 : 5) * p.speed;
-  const k = Math.min(1, dt * 10);
-  p.vx += (mx * speed - p.vx) * k;
-  p.vz += (mz * speed - p.vz) * k;
-  p.x += p.vx * dt; p.z += p.vz * dt;
-  collide(p, .45);
-
-  // Nişan
-  let ax = 0, az = 0;
-  if (aimS && Math.hypot(aimS.dx, aimS.dy) > .25) { ax = aimS.dx; az = aimS.dy; }
-  else if (aimS) {
-    let near = guns[p.gun].range;
-    for (const f of foes) {
-      const d = Math.hypot(f.x - p.x, f.z - p.z);
-      if (d < near && !blocked(p.x, p.z, f.x, f.z)) { near = d; ax = f.x - p.x; az = f.z - p.z; }
-    }
-  } else if (mouse) {
-    const ray = new THREE.Raycaster(), at = new THREE.Vector3();
-    ray.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, 1 - mouse.y / innerHeight * 2), camera);
-    if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.25), at)) { ax = at.x - p.x; az = at.z - p.z; }
-  } else { ax = p.vx; az = p.vz; }
-  const al = Math.hypot(ax, az);
-  if (al > .1) { p.ax = ax / al; p.az = az / al; }
-
-  p.cool -= dt;
-  p.bloom = Math.max(0, p.bloom - dt * .2);
-  p.recoil *= Math.exp(-12 * dt);
-  if (p.reloading > 0) {
-    p.reloading -= dt;
-    if (p.reloading <= 0) {
-      const w = guns[p.gun], a = p.ammo[p.gun], n = Math.min(w.mag - a.mag, a.stock);
-      a.mag += n; a.stock -= n;
-      bang(3000, .08, .2);
-    }
-  }
-  if (firing) shoot();
-  p.calm += dt;
-  if (p.calm > 4) p.armor = Math.min(50, p.armor + 12 * dt);
-}
-
-function updateFoes(dt) {
-  spawnT -= dt;
-  if (queue.length && spawnT <= 0 && foes.length < 14) { spawn(queue.shift()); spawnT = .9; }
-  for (const f of foes) {
-    const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz) || 1;
-    const sees = !blocked(f.x, f.z, p.x, p.z);
-    let ux = dx / d, uz = dz / d, go = 1;
-    f.cool -= dt;
-    if (!sees) { ux += -dz / d * f.side; uz += dx / d * f.side; }
-    else if (f.type !== 'runner' && d < 11) {
-      // Menzildeyse yana kayarak ateş eder
-      ux = -dz / d * f.side; uz = dx / d * f.side; go = .4;
-      if (d < 5) { ux -= dx / d; uz -= dz / d; go = .8; }
-      if (f.cool <= 0) {
-        const aim = Math.atan2(dx, dz);
-        const n = f.type === 'boss' ? 9 : f.type === 'heavy' ? 4 : 1;
-        for (let i = 0; i < n; i++)
-          addBullet(f.x, f.z, aim + (i - (n - 1) / 2) * .13 + (Math.random() - .5) * .1, 17, 9, 25, false);
-        bang(1200, .15, .12);
-        f.cool = f.type === 'boss' ? 1.2 : 1.5 + Math.random();
-        if (Math.random() < .3) f.side *= -1;
-      }
-    }
-    if (f.type === 'runner' && d < 1.2) {
-      go = 0;
-      if (f.cool <= 0) { hurtHero(14); f.cool = .9; }
-    }
-    const ox = f.x, oz = f.z;
-    f.x += ux * f.k.speed * go * dt;
-    f.z += uz * f.k.speed * go * dt;
-    for (const o of foes) {
-      if (o === f) continue;
-      const sx = f.x - o.x, sz = f.z - o.z, sd = Math.hypot(sx, sz);
-      if (sd > 0 && sd < .9) { f.x += sx / sd * (.9 - sd) * .5; f.z += sz / sd * (.9 - sd) * .5; }
-    }
-    collide(f, .45 * f.k.scale);
-    const moved = Math.hypot(f.x - ox, f.z - oz) / dt;
-    f.a.play(moved > 3 ? 'run' : moved > .3 ? 'walk' : 'idle');
-    f.a.root.position.set(f.x, 0, f.z);
-    f.a.root.rotation.y = sees ? Math.atan2(dx, dz) : Math.atan2(ux, uz);
-  }
-}
-
-function updateProjectiles(dt) {
-  for (const b of bullets) {
-    const ox = b.x, oz = b.z;
-    b.x += b.vx * dt; b.z += b.vz * dt; b.left -= dt;
-    let hit = blocked(ox, oz, b.x, b.z) || Math.abs(b.x) > 21.5 || Math.abs(b.z) > 21.5;
-    if (hit) burst(ox, 1.25, oz, 0xffdd88, 5, 4);
-    else if (b.mine) {
-      for (const f of foes)
-        if (f.hp > 0 && segDist(f.x, f.z, ox, oz, b.x, b.z) < .45 * f.k.scale) { hurtFoe(f, b.dmg); hit = true; break; }
-      if (!hit)
-        for (const r of barrels)
-          if (r.hp > 0 && segDist(r.x, r.z, ox, oz, b.x, b.z) < .55) { hurtBarrel(r, b.dmg); hit = true; break; }
-    } else if (segDist(p.x, p.z, ox, oz, b.x, b.z) < .4) { hurtHero(b.dmg); hit = true; }
-    b.m.position.set(b.x, 1.25, b.z);
-    if (hit || b.left <= 0) { b.gone = true; scene.remove(b.m); }
-  }
-  bullets = bullets.filter(b => !b.gone);
-
-  for (const n of nades) {
-    n.t -= dt; n.vy -= 14 * dt;
-    const ox = n.x, oz = n.z;
-    n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt;
-    if (n.y < .18) { n.y = .18; n.vy *= -.45; n.vx *= .65; n.vz *= .65; }
-    if ((n.y < 1.5 && blocked(ox, oz, n.x, n.z)) || Math.abs(n.x) > 21 || Math.abs(n.z) > 21) {
-      n.x = ox; n.z = oz; n.vx *= -.4; n.vz *= -.4;
-    }
-    n.m.position.set(n.x, n.y, n.z);
-    if (n.t <= 0) { scene.remove(n.m); explode(n.x, n.z); }
-  }
-  nades = nades.filter(n => n.t > 0);
-
-  for (const d of drops) {
-    d.t -= dt;
-    d.m.rotation.y += dt * 2;
-    if (Math.hypot(p.x - d.x, p.z - d.z) < 1) {
-      if (d.type === 'med') p.hp = Math.min(p.max, p.hp + 30);
-      else p.ammo.forEach((a, i) => a.stock = Math.min(guns[i].stock, a.stock + Math.ceil(guns[i].stock / 4)));
-      d.t = 0;
-      bang(5000, .15, .2);
-    }
-    if (d.t <= 0) { scene.remove(d.m); d.m.material.dispose(); }
-  }
-  drops = drops.filter(d => d.t > 0);
-}
-
-// ---------- Menüler ----------
-function menu(html, choices) {
-  const m = $('menu');
-  m.innerHTML = html;
-  m.style.display = 'flex';
-  moveS = aimS = null; mouseDown = false;
-  for (const [label, fn] of choices) {
-    const b = document.createElement('button');
-    b.innerHTML = label;
-    b.onclick = fn;
-    m.append(b);
-  }
-}
-const ups = [
-  ['💥 Zırh delici: hasar +%25', () => p.dmg *= 1.25],
-  ['🎯 Nişancı: kafa vuruşu +%10', () => p.crit += .1],
-  ['🔄 Hızlı el: doldurma -%25', () => p.reloadM *= .75],
-  ['👟 Hafif teçhizat: hız +%10', () => p.speed *= 1.1],
-  ['❤️ Sağlık: azami +25, tam iyileş', () => { p.max += 25; p.hp = p.max; }]
-];
-function waveDone() {
-  state = 'pause';
-  p.ammo.forEach((a, i) => a.stock = guns[i].stock);
-  p.hp = Math.min(p.max, p.hp + 30);
-  const picks = [...ups].sort(() => Math.random() - .5).slice(0, 3);
-  menu(`<h2>Dalga ${wave} temizlendi</h2><p>Bir geliştirme seç</p>`, picks.map(([n, f]) => [n, () => { f(); nextWave(); }]));
-}
-function end(win) {
-  state = 'over';
-  if (score > best) { best = score; try { localStorage.setItem('sonHatBest', best); } catch {} }
-  menu(`<h1>${win ? '🏆 Görev Tamam' : '💀 Düştün'}</h1><p>Skor: ${score}<br>Rekor: ${best}</p>`, [['Tekrar Oyna', start]]);
-}
-function start() {
-  initAudio(); focusT = 0; meter = 0;
-  [...foes, ...corpses].forEach(f => f.a.remove());
-  [...bullets, ...nades, ...drops].forEach(o => scene.remove(o.m));
-  foes = []; corpses = []; bullets = []; nades = []; drops = []; parts = [];
-  makeBarrels();
-  p = { x:0, z:0, vx:0, vz:0, ax:0, az:1, hp:100, max:100, armor:50, calm:0, stamina:100, speed:1, dmg:1, crit:.08,
-        reloadM:1, gun:0, cool:0, bloom:0, recoil:0, reloading:0, nades:3, ammo:guns.map(g => ({ mag:g.mag, stock:g.stock })) };
-  gun.scale.z = 1;
-  wave = score = shake = spawnT = 0;
-  nextWave();
-}
-
-// ---------- Döngü ----------
-const v = new THREE.Vector3();
-function screen(x, y, z) {
-  v.set(x, y, z).project(camera);
-  return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
-}
-function frame(dt) {
-  time += dt;
-  if (state === 'play') {
-    updateHero(dt);
-    updateFoes(focusT > 0 ? dt * .35 : dt);
-    updateProjectiles(focusT > 0 ? dt * .35 : dt);
-    focusT = Math.max(0, focusT - dt);
-    for (const f of foes) {
-      f.flash -= dt; f.label -= dt;
-      f.a.mats.forEach(m => m.emissive?.setScalar(f.flash > 0 ? .6 : 0));
-      f.a.tick(focusT > 0 ? dt * .35 : dt);
-    }
-    foes = foes.filter(f => f.hp > 0);
-    if (p.hp <= 0) end(false);
-    else if (!foes.length && !queue.length) wave === 8 ? end(true) : waveDone();
-  }
-  if (state !== 'pause') {
-    for (const c of corpses) {
-      c.dead += dt;
-      c.a.tick(dt);
-      c.a.root.rotation.x = -Math.min(Math.PI / 2, c.dead * 5);
-      c.a.root.position.y = c.dead > 1.5 ? -(c.dead - 1.5) : .15;
-      if (c.dead > 2.5) c.a.remove();
-    }
-    corpses = corpses.filter(c => c.dead <= 2.5);
-  }
-  for (const q of parts) {
-    q.t -= dt; q.vy -= 15 * dt;
-    q.x += q.vx * dt; q.z += q.vz * dt;
-    q.y = Math.max(.05, q.y + q.vy * dt);
-  }
-  parts = parts.filter(q => q.t > 0).slice(-800);
-  partMesh.count = parts.length;
-  parts.forEach((q, i) => {
-    dummy.position.set(q.x, q.y, q.z);
-    dummy.scale.setScalar(Math.min(1.5, q.t * 3));
-    dummy.updateMatrix();
-    partMesh.setMatrixAt(i, dummy.matrix);
-    partMesh.setColorAt(i, tint.set(q.color));
-  });
-  partMesh.instanceMatrix.needsUpdate = true;
-  partMesh.instanceColor.needsUpdate = true;
-
-  flash.intensity *= Math.exp(-18 * dt);
-  shake *= Math.exp(-8 * dt);
-  $('hurt').style.opacity *= Math.exp(-4 * dt);
-
-  const px = p ? p.x : 0, pz = p ? p.z : 0;
-  camera.position.set(px + (Math.random() - .5) * shake, 15 * zoom, pz + 10 * zoom + (Math.random() - .5) * shake);
-  camera.lookAt(px, 0, pz);
-  camera.updateMatrixWorld();
-  g2.clearRect(0, 0, fx.width, fx.height);
-
-  if (p) {
-    const speed = Math.hypot(p.vx, p.vz);
-    hero.root.position.set(p.x, 0, p.z);
-    hero.root.rotation.y = Math.atan2(p.ax, p.az);
-    hero.root.rotation.x = p.hp <= 0 ? -Math.PI / 2 : 0;
-    hero.play(speed > 5.5 ? 'run' : speed > .5 ? 'walk' : 'idle');
-    if (state !== 'pause') hero.tick(dt);
-    gun.position.z = .15 - p.recoil * .6;
-    gun.rotation.x = p.reloading > 0 ? .7 : 0;
-
-    g2.textAlign = 'center';
-    g2.font = 'bold 14px system-ui';
-    for (const f of foes) {
-      const [x, y] = screen(f.x, 2.2 * f.k.scale, f.z);
-      if (f.hp < f.max) {
-        g2.fillStyle = '#300'; g2.fillRect(x - 20, y, 40, 4);
-        g2.fillStyle = '#f54'; g2.fillRect(x - 20, y, 40 * f.hp / f.max, 4);
-      }
-      if (f.label > 0) { g2.fillStyle = '#fd3'; g2.fillText('KAFA!', x, y - 6); }
-    }
-    g2.strokeStyle = '#fff8'; g2.lineWidth = 2;
-    const reach = 6, [cx, cy] = screen(p.x + p.ax * reach, 1.25, p.z + p.az * reach);
-    g2.beginPath(); g2.arc(cx, cy, 8 + (p.bloom + guns[p.gun].spread) * 90, 0, 7); g2.stroke();
-    for (const s of [moveS, aimS]) {
-      if (!s) continue;
-      g2.beginPath(); g2.arc(s.x, s.y, 55, 0, 7); g2.stroke();
-      g2.beginPath(); g2.arc(s.x + s.dx * 55, s.y + s.dy * 55, 20, 0, 7); g2.stroke();
-    }
-
-    const a = p.ammo[p.gun];
-    $('left').innerHTML = `❤️ ${Math.max(0, Math.ceil(p.hp))} &nbsp;🛡️ ${Math.floor(p.armor)}<br>⚡ ${Math.floor(p.stamina)}<br>⭐ ${score}`;
-    $('right').innerHTML = `Dalga ${wave}/8 · Düşman ${foes.length + queue.length}<br>${guns[p.gun].name}: ${p.reloading > 0 ? 'Dolduruluyor...' : a.mag + ' / ' + a.stock}<br>💣 ${p.nades}`;
-  }
-  if (p && focusButton) focusButton.textContent = meter >= 100 ? '⏱️' : Math.floor(meter) + '%';
-  renderer.render(scene, camera);
-}
-
-function roll() {
-  if (state !== 'play' || p.rollWait > 0) return;
-  const moving = Math.hypot(p.vx, p.vz) > .5;
-  const x = moving ? p.vx : p.ax, z = moving ? p.vz : p.az, len = Math.hypot(x, z) || 1;
-  p.rx = x / len; p.rz = z / len; p.roll = .32; p.rollWait = 1.4; bang(700, .25, .25);
-}
-function focus() {
-  if (state !== 'play' || meter < 100) return;
-  meter = 0; focusT = 5; bang(250, .8, .4);
-}
-let focusButton = null;
-for (const [icon, fn] of [['🤸', roll], ['⏱️', focus]]) {
-  const b = document.createElement('button'); b.textContent = icon;
-  b.setAttribute('aria-label', fn === roll ? 'Takla' : 'Odaklanma');
-  b.onpointerdown = e => { e.preventDefault(); fn(); }; $('btns').append(b);
-  if (fn === focus) focusButton = b;
-}
-addEventListener('keydown', e => {
-  if (e.code === 'Space' && !e.repeat) roll();
-  if (e.code === 'KeyF' && !e.repeat) focus();
-});
-const baseUpdateHero = updateHero;
-updateHero = dt => {
-  baseUpdateHero(dt);
-  p.rollWait = Math.max(0, (p.rollWait || 0) - dt);
-  if (p.roll > 0) {
-    p.roll = Math.max(0, p.roll - dt);
-    p.x += p.rx * 13 * dt; p.z += p.rz * 13 * dt;
-    collide(p, .45); burst(p.x, .1, p.z, 0xbbaa99, 2, 2);
-  }
-};
-const baseHurtHero = hurtHero;
-hurtHero = dmg => { if (!(p && p.roll > 0)) baseHurtHero(dmg); };
-
-function boot() {
-  // Oyunu harici GLB dosyalarını bekletmeden başlat: önce yerleşik yedek asker.
-  hero = actor('soldier');
-  gun = makeGun(hero.root, .8);
-  makeBarrels();
-  let last = performance.now();
-  renderer.setAnimationLoop(now => {
-    const dt = Math.max(.001, Math.min((now - last) / 1000, .033));
-    last = now;
-    frame(dt);
-  });
-  menu(`<h1>🎖️ SON HAT</h1><p>8 dalgayı püskürt.<br>Siper al, mermini say, varilleri kullan.<br><br>Rekor: ${best}</p>`, [['Göreve Başla', start]]);
-
-  // Modeller arka planda indirilir; bağlantı yavaşsa oyun/menü kilitlenmez.
-  Promise.allSettled([
-    load('soldier', 'https://gobkit.com/freebies/human022/FrontlineRifleman.glb'),
-    load('robot', 'https://gobkit.com/freebies/human022/BlackOpsOperator.glb'),
-    load('leader', 'https://gobkit.com/freebies/human022/AssaultTeamLeader.glb')
-  ]).then(results => {
-    const failed = results.filter(r => r.status === 'rejected').length;
-    if (failed) console.warn(failed + ' karakter modeli alınamadı; yedek karakterlerle devam ediliyor.');
-    // Oyuncu modeli sonradan geldiyse aktif oyunu sıfırlamadan değiştir.
-    if (results[0].status === 'fulfilled' && hero) {
-      const old = hero;
-      const pos = old.root.position.clone();
-      const rot = old.root.rotation.clone();
-      old.remove();
-      hero = actor('soldier');
-      hero.root.position.copy(pos);
-      hero.root.rotation.copy(rot);
-      gun = makeGun(hero.root, .8);
-    }
-  }).catch(error => console.warn('Arka plan model yüklemesi tamamlanamadı:', error));
-}
-try { boot(); }
-catch (error) {
-  console.error('Oyun başlatılamadı:', error);
-  $('menu').style.display = 'flex';
-  $('menu').innerHTML = '<h2>Oyun başlatılamadı</h2><p>Sayfayı yenileyip tekrar deneyin.</p>';
-}
 </script>
 </body>
 </html>
