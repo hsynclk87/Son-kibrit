@@ -76,7 +76,7 @@ function wood(base) {
   return canvasTex(256, 512, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 500; i++) {
-      g.fillStyle = \`rgba(0,0,0,\${Math.random() * .2})\`;
+      g.fillStyle = `rgba(0,0,0,${Math.random() * .2})`;
       g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 20 + Math.random() * 90);
     }
     g.fillStyle = '#0008';
@@ -215,7 +215,7 @@ let best = 0;
 try { best = Number(localStorage.getItem('sonKibrit')) || 0; } catch {}
 
 function ui() {
-  $('stats').innerHTML = \`❤️ \${lives} &nbsp;🔥 \${matches} &nbsp;🗝️ \${keys}/3 &nbsp;🏮 \${lantern} &nbsp;🛡️ \${+guard}<br><small>Rekor: \${best}</small>\`;
+  $('stats').innerHTML = `❤️ ${lives} &nbsp;🔥 ${matches} &nbsp;🗝️ ${keys}/3 &nbsp;🏮 ${lantern} &nbsp;🛡️ ${+guard}<br><small>Rekor: ${best}</small>`;
   const on = lantern > 0 || (useMatch && matches > 0);
   $('light').textContent = lantern > 0 ? '🏮 Fener yanıyor' : on ? '🔥 Kibrit: AÇIK' : '🌑 Karanlıkta yürü';
   $('light').className = on ? 'on' : '';
@@ -271,7 +271,7 @@ async function play(room) {
   lives = Math.max(0, lives + l);
   matches = Math.max(0, matches + m);
   keys += k;
-  $('msg').textContent = (lit ? '' : \`Karanlık: \${roll} - 1 = \${result}. \`) + text;
+  $('msg').textContent = (lit ? '' : `Karanlık: ${roll} - 1 = ${result}. `) + text;
   sound(l < 0 ? [200, 120] : (k || m > 0 || item) ? [520, 780, 1040] : [330]);
   ui();
 
@@ -294,7 +294,7 @@ async function play(room) {
       best = score; record = '<p>🎉 Yeni rekor!</p>';
       try { localStorage.setItem('sonKibrit', best); } catch {}
     }
-    finish(\`<h2>🏆 Kaçtın!</h2>Skor: \${score}<br>\${title}\${record}\`);
+    finish(`<h2>🏆 Kaçtın!</h2>Skor: ${score}<br>${title}${record}`);
     sound([523, 659, 784, 1047]);
   }
   busy = false;
