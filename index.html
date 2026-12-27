@@ -45,7 +45,7 @@ button:hover,button.active{background:#b18c55;color:#151711;border-color:#d4b47d
   <div class="hint">360° KARAKTER İNCELEMESİ<br>DRAG TO ORBIT · PINCH TO ZOOM</div>
  </div>
 </div>
-<div id="loading">Yüksek detaylı karakter yükleniyor…</div>
+<div id="loading">Asker modeli yükleniyor…</div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -187,11 +187,10 @@ function setupModel(gltf){
  $('state').textContent='KARAKTER YÜKLENDİ';$('dot').style.background='#8bd19b';$('dot').style.boxShadow='0 0 12px #8bd19b';
  $('loading').classList.add('hidden');
 }
-loader.load('https://grab3d.com/dl/soldier-rigged/soldier-rigged.glb',gltf=>{
+loader.load('https://models.codelove.in/models/military-male-01.glb',gltf=>{
  try{setupModel(gltf)}catch(e){console.error(e);showFallback();$('state').textContent='YEDEK MODEL';$('loading').textContent='Model biçimi okunamadı — yedek gösteriliyor';}
 },xhr=>{if(xhr.total){$('loading').textContent='Asker modeli yükleniyor… '+Math.round(xhr.loaded/xhr.total*100)+'%'}},err=>{
- console.error('Asker modeli yüklenemedi',err);showFallback();$('state').textContent='YEDEK MODEL';$('dot').style.background='#e5b96e';$('loading').textContent='Model indirilemedi — yedek karakter gösteriliyor';
- setTimeout(()=>$('loading').classList.add('hidden'),2400);
+ console.error('Asker modeli yüklenemedi',err);$('state').textContent='MODEL BAĞLANTISI HATASI';$('dot').style.background='#e56e6e';$('loading').textContent='Model kaynağına ulaşılamadı. Sayfayı yenileyin.';
 });
 
 const clock=new THREE.Clock();
