@@ -327,10 +327,10 @@ const guns = [
   { name:'Keskin', mag:5, stock:25, rate:1.1, dmg:110, pellets:1, spread:.004, bloom:.08, reload:2.5, range:40, kick:.4, len:1.2 }
 ];
 const kinds = {
-  runner:  { hp:50, speed:4.2, color:0xd05040, scale:.95, score:100 },
-  gunner:  { hp:70, speed:2.4, color:0x5080c0, scale:1, score:150 },
-  heavy:   { hp:260, speed:1.5, color:0xc09030, scale:1.35, score:400 },
-  boss:    { hp:1600, speed:1.7, color:0x8030a0, scale:2, score:3000 }
+  runner:  { hp:50, speed:4.2, color:0xd89080, scale:.95, score:100 },
+  gunner:  { hp:70, speed:2.4, color:0x8099c0, scale:1, score:150 },
+  heavy:   { hp:260, speed:1.5, color:0xc0a060, scale:1.35, score:400 },
+  boss:    { hp:1600, speed:1.7, color:0x905060, scale:2, score:3000 }
 };
 
 let p, hero, gun, foes = [], corpses = [], bullets = [], nades = [], drops = [];
@@ -817,7 +817,7 @@ function frame(dt) {
     for (const f of foes) {
       f.flash -= dt; f.label -= dt;
       f.a.mats.forEach(m => m.emissive?.setScalar(f.flash > 0 ? .6 : 0));
-      f.a.tick(dt);
+      f.a.tick(focusT > 0 ? dt * .35 : dt);
     }
     foes = foes.filter(f => f.hp > 0);
     if (p.hp <= 0) end(false);
