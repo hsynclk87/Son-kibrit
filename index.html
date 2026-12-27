@@ -348,9 +348,36 @@ function initScene(){
   const signText=document.createElement('canvas');signText.width=512;signText.height=160;const ctx=signText.getContext('2d');ctx.fillStyle='#1c2b21';ctx.fillRect(0,0,512,160);ctx.fillStyle='#e9d5ad';ctx.font='bold 34px Arial';ctx.fillText(project?project.name.toLocaleUpperCase('tr-TR'):'SON HAT İNŞAAT',18,68);ctx.font='24px Arial';ctx.fillText('GÜVENLİ ŞANTİYE · İSTANBUL',18,112);
   const tex=new THREE.CanvasTexture(signText);const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.5,.78),new THREE.MeshBasicMaterial({map:tex}));sign.position.set(0,2.1,-5.94);site.add(sign);
  } else {
-  // No project yet: prepared plot with a compact site office and materials yard
-  box(site,4.2,1.5,3.1,mat(0x9aab9d),0,.85,0);box(site,4.3,.12,3.2,mat(0x42554a),0,1.65,0);
-  box(site,1.1,.75,.04,glass,-.7,1,1.57,false);box(site,1.1,.75,.04,glass,.7,1,1.57,false);
+  // No project yet: a prominent 3D sample apartment block makes the city scene readable from the first launch.
+  const sampleFacade=mat(0xc4b69e,.62,.04),sampleGlass=mat(0x315963,.16,.42),sampleFrame=mat(0x384944,.38,.58),sampleConcrete=mat(0xaaa99b,.9);
+  box(site,5.1,.38,4.7,sampleConcrete,0,.42,0);
+  for(let f=0;f<5;f++){
+   const y=.72+f*1.18;
+   box(site,4.7,.13,4.3,sampleConcrete,0,y,0);
+   box(site,4.45,.94,.16,sampleFacade,0,y+.53,-2.05);
+   box(site,4.45,.94,.16,sampleFacade,0,y+.53,2.05);
+   box(site,.16,.94,4.05,sampleFacade,-2.15,y+.53,0);
+   box(site,.16,.94,4.05,sampleFacade,2.15,y+.53,0);
+   for(let wx of [-1.42,0,1.42]){
+    box(site,1.05,.66,.045,sampleGlass,wx,y+.53,2.14,false);
+    box(site,.055,.72,.06,sampleFrame,wx-.55,y+.53,2.18,false);
+    box(site,.055,.72,.06,sampleFrame,wx+.55,y+.53,2.18,false);
+    box(site,1.12,.07,.68,sampleConcrete,wx,y+.12,2.48);
+    for(let rx=-.5;rx<=.51;rx+=.25)box(site,.025,.38,.025,sampleFrame,wx+rx,y+.34,2.79,false);
+    box(site,1.08,.035,.035,sampleFrame,wx,y+.54,2.79,false);
+   }
+   for(let wx of [-1.4,0,1.4])box(site,1.05,.66,.045,sampleGlass,wx,y+.53,-2.14,false);
+   for(let wz of [-1.2,0,1.2])box(site,.045,.66,1.05,sampleGlass,2.14,y+.53,wz,false);
+  }
+  const sampleRoof=mat(0x737f77,.8,.08);
+  box(site,4.95,.2,4.55,sampleRoof,0,6.72,0);
+  box(site,1.35,1.25,1.15,sampleFacade,-1.25,7.42,-.8);
+  // Site office and material storage remain beside the sample building.
+  box(site,2.3,1.35,2.2,mat(0x9aab9d),-4.2,.82,1.5);box(site,2.4,.12,2.3,mat(0x42554a),-4.2,1.55,1.5);
+  box(site,.8,.7,.04,glass,-4.2,.95,2.62,false);
+  box(site,1.8,.15,.65,wood,-4.4,.3,-3);box(site,1.8,.15,.65,wood,-4.4,.48,-3);
+  // Rooftop details and perimeter access platform.
+  for(let x of [-2.25,2.25])box(site,.08,.65,.08,mat(0xd5a33f),x,7.08,0,false);;
   for(let i=0;i<3;i++)box(site,1.6,.18,.7,wood,-4,.3,-3+i*.25,false);
   craneRig=new THREE.Group();craneRig.position.set(4,0,-1);site.add(craneRig);box(craneRig,.3,8,.3,mat(0xd5a33f),0,4,0);box(craneRig,7,.2,.25,mat(0xd5a33f),1,8,0);
   worker(-2,3,0);worker(2,-3,2);
@@ -371,7 +398,7 @@ function initScene(){
   if(excavatorRig){excavatorRig.rotation.y=Math.sin(t*.35)*.08;if(excavatorArm1)excavatorArm1.rotation.z=-.48+Math.sin(t*.8)*.055;if(excavatorArm2)excavatorArm2.rotation.z=.35+Math.sin(t*.8+.7)*.08;if(excavatorBucket)excavatorBucket.rotation.z=Math.PI+Math.sin(t*.8+1.2)*.08}
   if(mixerRig)mixerRig.rotation.y=Math.sin(t*.22)*.035;
   workers.forEach(w=>{const swing=Math.sin(t*2+w.phase)*.14;w.leg1.rotation.x=swing;w.leg2.rotation.x=-swing;w.g.position.y=.18+Math.abs(Math.sin(t*2+w.phase))*.025});
-  camera.position.set(Math.sin(rot+.68)*17/zoom,9.5,Math.cos(rot+.68)*17/zoom);camera.lookAt(0,2.2,0);renderer.render(scene,camera);
+  camera.position.set(Math.sin(rot+.68)*13.8/zoom,8.2,Math.cos(rot+.68)*13.8/zoom);camera.lookAt(0,3.0,0);renderer.render(scene,camera);
  }
  loop();
 }
