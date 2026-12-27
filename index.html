@@ -54,6 +54,7 @@ button,input,select{font:inherit}button{cursor:pointer;color:inherit;border:1px 
 <div class="modalback" id="modalback"><div class="modal" id="modal"></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const money=n=>'₺'+Math.round(n).toLocaleString('tr-TR');
 const districts=[
  {name:'Kadıköy',price:2450000,build:1.55,demand:1.42,zone:'A+'},
@@ -220,13 +221,19 @@ function initScene(){
  const project=state.projects.find(x=>x.progress<100)||state.projects[0];
  let buildingHeight=0,craneRig=null,excavatorRig=null,excavatorArm1=null,excavatorArm2=null,excavatorBucket=null,mixerRig=null;
  const workers=[];
- const skin=mat(0xb98763),vest=mat(0xe18b32,.65),pants=mat(0x35443e),helmet=mat(0xe4bd55,.45);
+ const skin=mat(0xb98763),vest=mat(0xf07820,.62),pants=mat(0x35443e),helmet=mat(0xf0c83e,.4),boot=mat(0x242b29);
+ const gltfLoader=new GLTFLoader();
  function worker(x,z,phase){
   const g=new THREE.Group();g.position.set(x,.18,z);site.add(g);
-  box(g,.34,.62,.22,vest,0,1.0,0);cyl(g,.16,.16,.28,skin,0,1.48,0,12);cyl(g,.2,.2,.12,helmet,0,1.67,0,14);
-  const left=box(g,.13,.5,.14,vest,-.25,1.02,0);left.rotation.z=-.2;
-  const right=box(g,.13,.5,.14,vest,.25,1.02,0);right.rotation.z=.2;
-  const leg1=box(g,.14,.52,.16,pants,-.1,.43,0),leg2=box(g,.14,.52,.16,pants,.1,.43,0);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.43,5,10),vest);torso.position.set(0,1.02,0);torso.castShadow=true;g.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.145,16,12),skin);head.position.set(0,1.42,0);head.castShadow=true;g.add(head);
+  const hardhat=new THREE.Mesh(new THREE.SphereGeometry(.19,16,8,0,Math.PI*2,0,Math.PI/2),helmet);hardhat.position.set(0,1.53,0);hardhat.castShadow=true;g.add(hardhat);
+  const brim=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.035,20),helmet);brim.position.set(0,1.53,0);g.add(brim);
+  const armGeo=new THREE.CapsuleGeometry(.065,.38,4,8),legGeo=new THREE.CapsuleGeometry(.075,.38,4,8);
+  const arm1=new THREE.Mesh(armGeo,vest),arm2=new THREE.Mesh(armGeo,vest);arm1.position.set(-.24,1.02,0);arm2.position.set(.24,1.02,0);arm1.rotation.z=-.22;arm2.rotation.z=.22;g.add(arm1,arm2);
+  const leg1=new THREE.Mesh(legGeo,pants),leg2=new THREE.Mesh(legGeo,pants);leg1.position.set(-.105,.48,0);leg2.position.set(.105,.48,0);g.add(leg1,leg2);
+  for(const x0 of [-.105,.105]){const shoe=new THREE.Mesh(new THREE.BoxGeometry(.16,.11,.27),boot);shoe.position.set(x0,.2,.045);g.add(shoe)}
+  const stripe=new THREE.Mesh(new THREE.TorusGeometry(.195,.018,6,20),mat(0xf4e7b5));stripe.rotation.x=Math.PI/2;stripe.position.y=1.05;g.add(stripe);
   workers.push({g,leg1,leg2,phase});return g;
  }
  if(project){
@@ -272,24 +279,36 @@ function initScene(){
   box(jib,.75,.15,.65,yellow,4.2,-2.65,0);
   // Site equipment: articulated excavator with bucket and rotating upper body
   excavatorRig=new THREE.Group();excavatorRig.position.set(4.4,.2,3.6);site.add(excavatorRig);
-  const rubber=mat(0x252b29,.95),machineYellow=mat(0xd9a52e,.52,.22),cabGlass=mat(0x35565a,.18,.3);
-  box(excavatorRig,2.1,.42,.85,rubber,0,.28,0);box(excavatorRig,1.65,.65,.9,machineYellow,0,.78,0);
-  box(excavatorRig,.72,.82,.72,cabGlass,-.45,1.25,-.04);
-  excavatorArm1=box(excavatorRig,.22,1.55,.24,machineYellow,.65,1.55,-.1);excavatorArm1.rotation.z=-.38;
-  excavatorArm2=box(excavatorRig,.17,1.18,.19,machineYellow,1.25,2.1,-.1);excavatorArm2.rotation.z=.48;
-  excavatorBucket=box(excavatorRig,.48,.28,.46,darkMetal,1.65,1.55,-.1);excavatorBucket.rotation.z=-.3;
-  // Concrete mixer truck and dump truck
-  function makeTruck(x,z,kind){
-   const g=new THREE.Group();g.position.set(x,.12,z);site.add(g);
-   const tire=mat(0x202624,.98),body=kind==='mixer'?mat(0xd9d8ca,.55,.12):mat(0xc17b3d,.7,.1);
-   for(let wx of [-.95,.85])for(let wz of [-.48,.48]){const wheel=cyl(g,.27,.27,.16,tire,wx,.3,wz,16);wheel.rotation.x=Math.PI/2}
-   box(g,2.3,.45,1.05,body,0,.68,0);
-   box(g,.72,.72,.92,kind==='mixer'?mat(0xd3a33d):mat(0x56706b),-.72,1.15,0);
-   if(kind==='mixer'){const drum=cyl(g,.58,.58,1.05,mat(0xd7d8d1,.4,.28),.35,1.18,0,20);drum.rotation.z=Math.PI/2}
-   else{const bed=box(g,1.2,.38,.95,mat(0x9a5934),.48,1.05,0);bed.rotation.z=-.08}
-   return g;
+  const rubber=mat(0x202523,.96),machineYellow=mat(0xe0a51f,.42,.18),cabGlass=mat(0x244c54,.14,.35),hydraulic=mat(0x59635e,.3,.75);
+  const trackShape=new THREE.Shape();trackShape.moveTo(-.82,-.23);trackShape.lineTo(.72,-.23);trackShape.quadraticCurveTo(1.02,-.23,1.02,0);trackShape.quadraticCurveTo(1.02,.23,.72,.23);trackShape.lineTo(-.82,.23);trackShape.quadraticCurveTo(-1.12,.23,-1.12,0);trackShape.quadraticCurveTo(-1.12,-.23,-.82,-.23);
+  const trackGeo=new THREE.ExtrudeGeometry(trackShape,{depth:.22,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.045,bevelThickness:.04});
+  for(const side of [-.48,.48]){const tr=new THREE.Mesh(trackGeo,rubber);tr.rotation.x=Math.PI/2;tr.position.set(0,.42,side-.11);tr.castShadow=true;excavatorRig.add(tr);for(let wx=-.72;wx<=.73;wx+=.48){const wh=cyl(excavatorRig,.19,.19,.13,hydraulic,wx,.42,side,16);wh.rotation.x=Math.PI/2}}
+  const chassis=new THREE.Mesh(new THREE.CylinderGeometry(.7,.78,.35,12),machineYellow);chassis.position.set(0,.82,0);chassis.castShadow=true;excavatorRig.add(chassis);
+  const engine=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.48,5,10),machineYellow);engine.position.set(-.22,1.2,0);engine.rotation.z=Math.PI/2;engine.castShadow=true;excavatorRig.add(engine);
+  const cab=new THREE.Group();cab.position.set(-.52,1.12,0);excavatorRig.add(cab);
+  const cabFrame=new THREE.Mesh(new THREE.BoxGeometry(.82,.92,.78),cabGlass);cabFrame.position.y=.48;cabFrame.castShadow=true;cab.add(cabFrame);
+  for(const xx of [-.43,.43])for(const zz of [-.4,.4]){const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.98,8),machineYellow);pillar.position.set(xx,.48,zz);cab.add(pillar)}
+  const boomPivot=new THREE.Group();boomPivot.position.set(.35,1.45,0);excavatorRig.add(boomPivot);
+  const boom=new THREE.Mesh(new THREE.CapsuleGeometry(.13,1.05,5,10),machineYellow);boom.position.set(.48,.58,0);boom.rotation.z=-.48;boom.castShadow=true;boomPivot.add(boom);
+  const stickPivot=new THREE.Group();stickPivot.position.set(.88,1.03,0);boomPivot.add(stickPivot);
+  const stick=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.86,5,10),machineYellow);stick.position.set(.28,-.43,0);stick.rotation.z=.35;stick.castShadow=true;stickPivot.add(stick);
+  const bucketGeo=new THREE.SphereGeometry(.27,14,10,0,Math.PI,0,Math.PI*.72);excavatorBucket=new THREE.Mesh(bucketGeo,darkMetal);excavatorBucket.position.set(.55,-.92,0);excavatorBucket.rotation.z=Math.PI;excavatorBucket.castShadow=true;stickPivot.add(excavatorBucket);
+  excavatorArm1=boomPivot;excavatorArm2=stickPivot;
+  // Real vehicle asset: Khronos glTF milk truck, dressed as a concrete mixer at the site.
+  function loadSiteTruck(x,z,kind){
+   const fallback=new THREE.Group();fallback.position.set(x,.12,z);site.add(fallback);
+   const paint=mat(kind==='mixer'?0xd9d8ca:0xc17b3d,.45,.2),tire=mat(0x202624,.95);
+   for(const wx of [-1.05,.95])for(const wz of [-.5,.5]){const w=cyl(fallback,.28,.28,.18,tire,wx,.3,wz,20);w.rotation.x=Math.PI/2}
+   box(fallback,2.6,.55,1.1,paint,0,.85,0);box(fallback,.8,.8,1,mat(0x56706b),-.82,1.35,0);
+   if(kind==='mixer'){const drum=cyl(fallback,.57,.57,1.15,mat(0xd7d8d1,.35,.3),.35,1.4,0,24);drum.rotation.z=Math.PI/2}
+   gltfLoader.load('https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb',gltf=>{
+    const model=gltf.scene;const b=new THREE.Box3().setFromObject(model),size=b.getSize(new THREE.Vector3());const scale=3.1/Math.max(size.x,size.z);model.scale.setScalar(scale);model.rotation.y=Math.PI/2;
+    const bb=new THREE.Box3().setFromObject(model);model.position.set(x-(bb.min.x+bb.max.x)/2,.12-bb.min.y,z-(bb.min.z+bb.max.z)/2);scene.add(model);site.remove(fallback);
+    if(kind==='mixer'){const drum=cyl(model,.55,.55,1.05,mat(0xd6d7d1,.35,.32),.1,1.22,0,24);drum.rotation.z=Math.PI/2}
+   },undefined,()=>{});
+   return fallback;
   }
-  mixerRig=makeTruck(-4.9,.2,'mixer');makeTruck(4.9,-4.1,'dump');
+  mixerRig=loadSiteTruck(-4.9,.2,'mixer');loadSiteTruck(4.9,-4.1,'dump');
   // Human scale worker figures, helmets and reflective vests
   worker(-3.7,3.1,0);worker(-1.5,-4.7,1.7);worker(3.1,-2.8,3.1);worker(1.5,4.7,4.4);
   // Work lights, concrete blocks and striped warning bollards
@@ -321,7 +340,7 @@ function initScene(){
   if(!host.isConnected){renderer.dispose();return}
   requestAnimationFrame(loop);const t=clock.getElapsedTime();
   if(craneRig)craneRig.rotation.y=Math.sin(t*.18)*.3;
-  if(excavatorRig){excavatorRig.rotation.y=Math.sin(t*.35)*.08;excavatorArm1.rotation.z=-.38+Math.sin(t*.8)*.08;excavatorArm2.rotation.z=.48+Math.sin(t*.8+.7)*.12;excavatorBucket.rotation.z=-.3+Math.sin(t*.8+1.2)*.12}
+  if(excavatorRig){excavatorRig.rotation.y=Math.sin(t*.35)*.08;if(excavatorArm1)excavatorArm1.rotation.z=-.48+Math.sin(t*.8)*.055;if(excavatorArm2)excavatorArm2.rotation.z=.35+Math.sin(t*.8+.7)*.08;if(excavatorBucket)excavatorBucket.rotation.z=Math.PI+Math.sin(t*.8+1.2)*.08}
   if(mixerRig)mixerRig.rotation.y=Math.sin(t*.22)*.035;
   workers.forEach(w=>{const swing=Math.sin(t*2+w.phase)*.14;w.leg1.rotation.x=swing;w.leg2.rotation.x=-swing;w.g.position.y=.18+Math.abs(Math.sin(t*2+w.phase))*.025});
   camera.position.set(Math.sin(rot+.68)*17/zoom,9.5,Math.cos(rot+.68)*17/zoom);camera.lookAt(0,2.2,0);renderer.render(scene,camera);
