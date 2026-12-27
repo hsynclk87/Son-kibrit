@@ -29,7 +29,7 @@ button,input,select{font:inherit}button{cursor:pointer;color:inherit;border:1px 
 <div class="shell">
 <header class="topbar">
  <div class="brand"><div class="mark">Ş</div><div><small>SON HAT PRESENTS</small><strong>MÜTEAHHİT <span style="color:#c5a36b">SIMÜLATÖRÜ</span></strong></div></div>
- <div class="top-actions"><div class="daypill" id="day">GÜN 01 · PAZARTESİ</div><div class="savepill">● KAYIT AÇIK</div></div>
+ <div class="top-actions"><div class="daypill" id="day">GÜN 01 · PAZARTESİ</div><div class="savepill" id="savepill">● KAYIT AÇIK</div></div>
 </header>
 <div class="metrics">
  <div class="metric"><label>Şirket kasası</label><strong id="cash">₺10.000.000</strong><em id="cashchange">Başlangıç sermayesi</em></div>
@@ -52,9 +52,12 @@ button,input,select{font:inherit}button{cursor:pointer;color:inherit;border:1px 
 </div>
 <div class="toast" id="toast"></div>
 <div class="modalback" id="modalback"><div class="modal" id="modal"></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const money=n=>'₺'+Math.round(n).toLocaleString('tr-TR');
 const districts=[
  {name:'Kadıköy',price:2450000,build:1.55,demand:1.42,zone:'A+'},
@@ -123,7 +126,7 @@ function quote(){
 }
 function updateEstimate(){const q=quote(),el=$('estimate');if(!q||!el)return;el.innerHTML='<div><span>İnşaat maliyeti</span><b>'+money(q.construction)+'</b></div><div><span>Ruhsat ve proje giderleri</span><b>'+money(q.permit)+'</b></div><div><span>Toplam yatırım</span><strong>'+money(q.total+q.land.value)+'</strong></div><div><span>Tahmini satış geliri</span><strong>'+money(q.revenue)+'</strong></div><div><span>Arsa dahil tahmini sonuç</span><strong style="color:'+(q.profit>=0?'#9fc49a':'#e5a18b')+'">'+money(q.profit)+'</strong></div>'}
 function buildHTML(){
- return '<section class="card"><div class="cardhead"><h2>AKTİF ŞANTİYELER</h2><span>'+active()+' DEVAM EDİYOR</span></div><div class="list">'+(state.projects.length?state.projects.map(p=>'<div class="item"><div style="flex:1"><b>'+p.name+'</b><small>'+p.district+' · '+p.floors+' kat · '+p.units+' daire · '+(p.progress>=100?'Tamamlandı':'İnşaat devam ediyor')+'</small><div class="progress"><i style="width:'+p.progress+'%"></i></div><small>%'+Math.floor(p.progress)+' tamamlandı · '+p.daysLeft+' iş günü kaldı</small></div><div class="right"><strong>'+money(p.value)+'</strong>'+(p.progress<100?'<button data-advance="'+p.id+'">1 gün ilerlet</button>':'<button data-go="market">Satışa geç</button>')+'</div></div>').join(''):'<div class="empty"><b>Şantiyen henüz boş</b>İlk projenin inşaatını başlatmak için Proje Tasarla bölümüne geç.</div>')+'</div></section><div class="contentgrid section"><section class="card"><div class="cardhead"><h2>ŞANTİYE SAHASI</h2><span>3D İNŞAAT GÖRÜNÜMÜ</span></div><div class="scene" id="scene"><div class="scene-label">İNŞAAT GELİŞİMİ</div></div></section><section class="card"><div class="cardhead"><h2>ŞANTİYE OPERASYONLARI</h2></div><div class="sidepad"><div class="projectline"><span>Günlük işçilik</span><strong>'+money(state.projects.reduce((a,p)=>a+p.dailyCost,0))+'</strong></div><div class="projectline"><span>Malzeme fiyat endeksi</span><strong>%'+Math.round(state.marketFactor*100)+'</strong></div><div class="projectline"><span>İş güvenliği</span><strong style="color:#a9c49c">Aktif</strong></div><div class="notice" style="margin:14px 0 0">Her iş günü şantiyeler ilerler. Günlük maliyetler kasadan düşer. İnşaatı hızlandırmak için gün ilerletme işlemini kullan.</div><button class="primary" id="nextday" style="margin-top:12px">⏩ Tüm şirket için 1 gün ilerlet</button></div></section></div>';
+ return '<section class="card"><div class="cardhead"><h2>AKTİF ŞANTİYELER</h2><span>'+active()+' DEVAM EDİYOR</span></div><div class="list">'+(state.projects.length?state.projects.map(p=>'<div class="item"><div style="flex:1"><b>'+p.name+'</b><small>'+p.district+' · '+p.floors+' kat · '+p.units+' daire · '+(p.progress>=100?'Tamamlandı':'İnşaat devam ediyor')+'</small><div class="progress"><i style="width:'+p.progress+'%"></i></div><small>%'+Math.floor(p.progress)+' tamamlandı · '+p.daysLeft+' iş günü kaldı</small></div><div class="right"><strong>'+money(p.value)+'</strong>'+(p.progress<100?'<button data-advance="'+p.id+'">1 gün ilerlet</button>':'<button data-go="market">Satışa geç</button>')+'</div></div>').join(''):'<div class="empty"><b>Şantiyen henüz boş</b>İlk projenin inşaatını başlatmak için Proje Tasarla bölümüne geç.</div>')+'</div></section><div class="contentgrid section"><section class="card"><div class="cardhead"><h2>ŞANTİYE SAHASI</h2><span>3D İNŞAAT GÖRÜNÜMÜ</span></div><div class="scene" id="scene"><div class="scene-label">İNŞAAT GELİŞİMİ</div></div></section><section class="card"><div class="cardhead"><h2>ŞANTİYE OPERASYONLARI</h2></div><div class="sidepad"><div class="projectline"><span>Günlük işçilik</span><strong>'+money(state.projects.reduce((a,p)=>a+p.dailyCost,0))+'</strong></div><div class="projectline"><span>Malzeme fiyat endeksi</span><strong>%'+Math.round(state.marketFactor*100)+'</strong></div><div class="projectline"><span>İş güvenliği</span><strong style="color:#a9c49c">Aktif</strong></div><div class="notice" style="margin:14px 0 0">Her iş günü şantiyeler ilerler. Günlük maliyetler kasadan düşer. İnşaatı ilerletmek için şirket genelinde iş günü başlat.</div><button class="primary" id="nextday" style="margin-top:12px">⏩ Tüm şirket için 1 gün ilerlet</button></div></section></div>';
 }
 function marketHTML(){
  const ready=state.projects.filter(p=>p.progress>=100);
@@ -155,7 +158,8 @@ function startProject(){
  const q=quote();if(!q)return;if(state.cash<q.total){toast('İnşaatı başlatmak için nakit yetersiz.');return}
  state.cash-=q.total;
  const name=$('pname').value.trim()||'Yeni Konut Projesi';
- const p={id:Date.now(),name,district:q.land.district,landId:q.land.id,area:q.land.area,floors:q.floors,units:q.units,type:q.type,quality:q.quality,cost:q.total,progress:0,daysLeft:Math.max(8,Math.round(q.floors*2.5)),dailyCost:Math.round(q.total*.009),value:q.land.value+q.total,revenue:q.revenue,unitPrice:q.pricePerUnit};
+ const totalDays=Math.max(8,Math.round(q.floors*2.5));
+ const p={id:Date.now(),name,district:q.land.district,landId:q.land.id,area:q.land.area,floors:q.floors,units:q.units,type:q.type,quality:q.quality,cost:q.total,progress:0,totalDays,daysLeft:totalDays,dailyCost:Math.round(q.total*.009),value:q.land.value+q.total,revenue:q.revenue,unitPrice:q.pricePerUnit};
  q.land.projectId=p.id;state.projects.push(p);state.rep+=1;log(name+' için temel ve ruhsat işlemleri başlatıldı.');save();toast('Şantiye kuruldu!');setPage('build');
 }
 function nextDay(){
@@ -163,7 +167,7 @@ function nextDay(){
  const wages=state.projects.filter(p=>p.progress<100).reduce((a,p)=>a+p.dailyCost,0);
  const rents=state.units.filter(u=>u.rented).reduce((a,u)=>a+u.rent/30,0);
  state.cash-=wages;state.cash+=rents;
- state.projects.forEach(p=>{if(p.progress>=100)return;p.progress=Math.min(100,p.progress+100/p.daysLeft);p.daysLeft=Math.max(0,p.daysLeft-1);if(p.progress>=100){p.value=p.value*1.16;state.rep+=2;log(p.name+' inşaatı tamamlandı. Satışa hazır!')}})
+ state.projects.forEach(p=>{if(p.progress>=100)return;const totalDays=Math.max(1,p.totalDays||p.daysLeft||8);p.totalDays=totalDays;p.progress=Math.min(100,p.progress+100/totalDays);p.daysLeft=Math.max(0,(p.daysLeft??totalDays)-1);if(p.progress>=100){p.value=p.value*1.16;state.rep+=2;log(p.name+' inşaatı tamamlandı. Satışa hazır!')}})
  if(state.day%7===0){const event=Math.random();if(event<.35){state.marketFactor*=1.035;log('Demir ve beton fiyatlarında artış yaşandı.')}else if(event<.65){state.marketFactor*=.985;log('Malzeme piyasasında fiyatlar geriledi.')}else{log('Piyasa sakin geçti; talep dengeli.')} }
  log('Günlük işçilik '+money(wages)+'; kira geliri '+money(rents)+'.');
  save();render();toast('Yeni iş günü tamamlandı.');
@@ -183,7 +187,7 @@ function initScene(){
  const host=$('scene');if(!host||host.dataset.ready)return;host.dataset.ready='1';
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaba4);scene.fog=new THREE.Fog(0x9aaba4,24,62);
  const camera=new THREE.PerspectiveCamera(36,host.clientWidth/host.clientHeight,.1,120);camera.position.set(13,10,16);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(host.clientWidth,host.clientHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;host.prepend(renderer.domElement);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(host.clientWidth,host.clientHeight);const onResize=()=>{if(!host.isConnected)return;camera.aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight)};window.addEventListener('resize',onResize);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;host.prepend(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xeaf4ee,0x596354,2.05));
  const sun=new THREE.DirectionalLight(0xffe2bd,3.3);sun.position.set(-9,18,11);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;scene.add(sun);
  const mat=(color,roughness=.78,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -337,7 +341,7 @@ function initScene(){
  renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.62,Math.min(1.8,zoom+e.deltaY*.001));e.preventDefault()},{passive:false});
  const clock=new THREE.Clock();
  function loop(){
-  if(!host.isConnected){renderer.dispose();return}
+  if(!host.isConnected){window.removeEventListener('resize',onResize);renderer.dispose();return}
   requestAnimationFrame(loop);const t=clock.getElapsedTime();
   if(craneRig)craneRig.rotation.y=Math.sin(t*.18)*.3;
   if(excavatorRig){excavatorRig.rotation.y=Math.sin(t*.35)*.08;if(excavatorArm1)excavatorArm1.rotation.z=-.48+Math.sin(t*.8)*.055;if(excavatorArm2)excavatorArm2.rotation.z=.35+Math.sin(t*.8+.7)*.08;if(excavatorBucket)excavatorBucket.rotation.z=Math.PI+Math.sin(t*.8+1.2)*.08}
@@ -348,7 +352,7 @@ function initScene(){
  loop();
 }
 render();
-setInterval(()=>{if(active()>0){state.projects.forEach(p=>{if(p.progress<100){p.progress=Math.min(100,p.progress+100/Math.max(8,p.daysLeft));p.daysLeft=Math.max(0,p.daysLeft-1);if(p.progress>=100){p.value*=1.12;state.rep+=2;log(p.name+' inşaatı tamamlandı.')}}});save();updateMetrics();if(page==='build')render()}},60000);
+
 </script>
 </body>
 </html>
