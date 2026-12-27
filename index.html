@@ -37,7 +37,7 @@ button:hover,button.active{background:#b18c55;color:#151711;border-color:#d4b47d
 <body>
 <div id="ui">
  <div class="top">
-  <div class="brand"><div class="kicker">SON HAT / CHARACTER STUDY 01</div><h1>FRONTLINE</h1><div class="sub">Açık arazi · Tek karakter · Gerçek zamanlı 3D sunum</div></div>
+  <div class="brand"><div class="kicker">SON HAT / REALISTIC CHARACTER STUDY</div><h1>FRONTLINE</h1><div class="sub">Yüksek detaylı asker modeli · PBR materyaller · Açık arazi</div></div>
   <div class="status"><span class="dot" id="dot"></span><span id="state">MODEL BEKLENİYOR</span></div>
  </div>
  <div class="bottom">
@@ -45,7 +45,7 @@ button:hover,button.active{background:#b18c55;color:#151711;border-color:#d4b47d
   <div class="hint">360° KARAKTER İNCELEMESİ<br>DRAG TO ORBIT · PINCH TO ZOOM</div>
  </div>
 </div>
-<div id="loading">Asker modeli yükleniyor…</div>
+<div id="loading">Yüksek detaylı karakter yükleniyor…</div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -58,9 +58,9 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color(0xb4beb7);
 scene.fog=new THREE.FogExp2(0xb4beb7,.0038);
 const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,500);
-camera.position.set(3.25,2.15,6.7);
+camera.position.set(2.55,1.75,4.65);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -159,7 +159,7 @@ function setupModel(gltf){
   o.castShadow=true;o.receiveShadow=true;
   o.frustumCulled=false;
   const mats=Array.isArray(o.material)?o.material:[o.material];
-  mats.forEach(m=>{if(!m)return;m.envMapIntensity=1.25;if(m.roughness!==undefined)m.roughness=Math.max(.3,Math.min(1,m.roughness));m.needsUpdate=true});
+  mats.forEach(m=>{if(!m)return;m.envMapIntensity=1.0;m.needsUpdate=true});
  });
  const bounds=new THREE.Box3().setFromObject(model),dimensions=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
  if(dimensions.y<.1)throw new Error('Karakter modeli ölçüleri geçersiz');
@@ -187,7 +187,7 @@ function setupModel(gltf){
  $('state').textContent='KARAKTER YÜKLENDİ';$('dot').style.background='#8bd19b';$('dot').style.boxShadow='0 0 12px #8bd19b';
  $('loading').classList.add('hidden');
 }
-loader.load('https://gobkit.com/freebies/human022/FrontlineRifleman.glb',gltf=>{
+loader.load('https://grab3d.com/dl/soldier-rigged/soldier-rigged.glb',gltf=>{
  try{setupModel(gltf)}catch(e){console.error(e);showFallback();$('state').textContent='YEDEK MODEL';$('loading').textContent='Model biçimi okunamadı — yedek gösteriliyor';}
 },xhr=>{if(xhr.total){$('loading').textContent='Asker modeli yükleniyor… '+Math.round(xhr.loaded/xhr.total*100)+'%'}},err=>{
  console.error('Asker modeli yüklenemedi',err);showFallback();$('state').textContent='YEDEK MODEL';$('dot').style.background='#e5b96e';$('loading').textContent='Model indirilemedi — yedek karakter gösteriliyor';
