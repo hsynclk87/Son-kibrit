@@ -418,6 +418,7 @@ function hurtFoe(f, dmg, canCrit = true) {
   if (f.hp > 0) return;
   score += f.k.score;
   f.dead = 0;
+  f.a.play('death');
   corpses.push(f);
   burst(f.x, 1, f.z, 0x66ccff, 25);
   if (Math.random() < .22 || f.type === 'heavy') addDrop(f.x, f.z, Math.random() < .4 ? 'med' : 'ammo');
