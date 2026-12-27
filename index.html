@@ -35,6 +35,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const $ = id => document.getElementById(id);
 const fx = $('fx'), g2 = fx.getContext('2d');
@@ -65,7 +70,24 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const sun = new THREE.DirectionalLight(0xffe6c8, 1.45);
+const CDN = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/';
+new RGBELoader().load(CDN + 'equirectangular/royal_esplanade_1k.hdr', hdr => {
+  hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr;
+}, undefined, error => console.warn('HDR yüklenemedi; yedek ortam ışığı korunuyor.', error));
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .28, .35, .88));
+composer.addPass(new OutputPass());
+const rawRender = renderer.render.bind(renderer);
+let composing = false;
+renderer.render = (s, c) => {
+  if (composing) return rawRender(s, c);
+  composing = true;
+  try { composer.render(); } finally { composing = false; }
+};
+addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
+
+const sun =(0xffe6c8, 1.45);
 sun.position.set(-9, 16, 8);
 sun.castShadow = true;
 sun.shadow.radius = 7;
@@ -131,6 +153,23 @@ for (const s of [-22, 22]) {
   mesh(Box(1, 2, 45), concrete, s, 1, 0);
 }
 const crateMat = std({ map:noiseTex('#927657', 1), roughness:.95 });
+const textureLoader = new THREE.TextureLoader();
+function tex(file, rx=1, ry=1, isColor=false) {
+  const t = textureLoader.load(CDN + file);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function dress(material, name, rx, ry) {
+  material.map = tex(name + '_diffuse.jpg', rx, ry, true);
+  material.bumpMap = tex(name + '_bump.jpg', rx, ry);
+  material.roughnessMap = tex(name + '_roughness.jpg', rx, ry);
+  material.bumpScale = .22; material.needsUpdate = true;
+}
+dress(crateMat, 'hardwood2', 2, 2);
+dress(concrete, 'brick', 6, 1);
+crateMat.map = tex('crate.gif', 1, 1, true);
 const metal = std({ color:0x454b4b, metalness:.48, roughness:.58 });
 const sandMat = softMat(0x9a927d);
 const mossMat = softMat(0x687b64);
@@ -296,6 +335,7 @@ const kinds = {
 
 let p, hero, gun, foes = [], corpses = [], bullets = [], nades = [], drops = [];
 let state = 'menu', wave = 0, queue = [], spawnT = 0, score = 0, shake = 0, time = 0, best = 0;
+let focusT = 0, meter = 0;
 try { best = +localStorage.getItem('sonHatBest') || 0; } catch {}
 
 // ---------- Ses ----------
@@ -502,6 +542,7 @@ function hurtFoe(f, dmg, canCrit = true) {
   if (head) f.label = .5;
   if (f.hp > 0) return;
   score += f.k.score;
+  meter = Math.min(100, meter + 12);
   f.dead = 0;
   f.a.play('death');
   corpses.push(f);
@@ -748,7 +789,7 @@ function end(win) {
   menu(`<h1>${win ? '🏆 Görev Tamam' : '💀 Düştün'}</h1><p>Skor: ${score}<br>Rekor: ${best}</p>`, [['Tekrar Oyna', start]]);
 }
 function start() {
-  initAudio();
+  initAudio(); focusT = 0; meter = 0;
   [...foes, ...corpses].forEach(f => f.a.remove());
   [...bullets, ...nades, ...drops].forEach(o => scene.remove(o.m));
   foes = []; corpses = []; bullets = []; nades = []; drops = []; parts = [];
@@ -770,8 +811,9 @@ function frame(dt) {
   time += dt;
   if (state === 'play') {
     updateHero(dt);
-    updateFoes(dt);
-    updateProjectiles(dt);
+    updateFoes(focusT > 0 ? dt * .35 : dt);
+    updateProjectiles(focusT > 0 ? dt * .35 : dt);
+    focusT = Math.max(0, focusT - dt);
     for (const f of foes) {
       f.flash -= dt; f.label -= dt;
       f.a.mats.forEach(m => m.emissive?.setScalar(f.flash > 0 ? .6 : 0));
@@ -851,8 +893,43 @@ function frame(dt) {
     $('left').innerHTML = `❤️ ${Math.max(0, Math.ceil(p.hp))} &nbsp;🛡️ ${Math.floor(p.armor)}<br>⚡ ${Math.floor(p.stamina)}<br>⭐ ${score}`;
     $('right').innerHTML = `Dalga ${wave}/8 · Düşman ${foes.length + queue.length}<br>${guns[p.gun].name}: ${p.reloading > 0 ? 'Dolduruluyor...' : a.mag + ' / ' + a.stock}<br>💣 ${p.nades}`;
   }
+  if (p && focusButton) focusButton.textContent = meter >= 100 ? '⏱️' : Math.floor(meter) + '%';
   renderer.render(scene, camera);
 }
+
+function roll() {
+  if (state !== 'play' || p.rollWait > 0) return;
+  const moving = Math.hypot(p.vx, p.vz) > .5;
+  const x = moving ? p.vx : p.ax, z = moving ? p.vz : p.az, len = Math.hypot(x, z) || 1;
+  p.rx = x / len; p.rz = z / len; p.roll = .32; p.rollWait = 1.4; bang(700, .25, .25);
+}
+function focus() {
+  if (state !== 'play' || meter < 100) return;
+  meter = 0; focusT = 5; bang(250, .8, .4);
+}
+let focusButton = null;
+for (const [icon, fn] of [['🤸', roll], ['⏱️', focus]]) {
+  const b = document.createElement('button'); b.textContent = icon;
+  b.setAttribute('aria-label', fn === roll ? 'Takla' : 'Odaklanma');
+  b.onpointerdown = e => { e.preventDefault(); fn(); }; $('btns').append(b);
+  if (fn === focus) focusButton = b;
+}
+addEventListener('keydown', e => {
+  if (e.code === 'Space' && !e.repeat) roll();
+  if (e.code === 'KeyF' && !e.repeat) focus();
+});
+const baseUpdateHero = updateHero;
+updateHero = dt => {
+  baseUpdateHero(dt);
+  p.rollWait = Math.max(0, (p.rollWait || 0) - dt);
+  if (p.roll > 0) {
+    p.roll = Math.max(0, p.roll - dt);
+    p.x += p.rx * 13 * dt; p.z += p.rz * 13 * dt;
+    collide(p, .45); burst(p.x, .1, p.z, 0xbbaa99, 2, 2);
+  }
+};
+const baseHurtHero = hurtHero;
+hurtHero = dmg => { if (!(p && p.roll > 0)) baseHurtHero(dmg); };
 
 async function boot() {
   // Karakter modelleri yavaş veya erişilemez olsa da oyun açılabilsin.
