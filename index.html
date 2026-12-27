@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Son Kibrit</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    background: #111;
+    color: #eee;
+    font-family: Georgia, serif;
+    text-align: center;
+    width: min(100% - 24px, 480px);
+    margin: 0 auto;
+    padding: 20px 0;
+    min-height: 100vh;
+    transition: background .25s ease;
+  }
+  body.lit { background: #2b1d0c; }
+  h1 { margin-top: 12px; }
+  button {
+    font: inherit;
+    padding: 12px 16px;
+    margin: 5px;
+    border: 1px solid #c98a2e;
+    border-radius: 8px;
+    background: #222;
+    color: #eee;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid #f0b44d;
+    outline-offset: 3px;
+  }
+  #die { font-size: 80px; margin: 12px 0; }
+  #msg { min-height: 70px; line-height: 1.6; }
+  .rooms { display: flex; flex-wrap: wrap; justify-content: center; }
+  .rooms button { flex: 1 1 42%; }
+  .light-control { display: inline-block; margin: 12px 0; }
+  @media (max-width: 360px) {
+    body { padding-top: 12px; }
+    .rooms button { flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+  <h1>🕯️ Son Kibrit</h1>
+  <p>Şafak sökmeden 3 anahtarı bul!</p>
+  <h3 id="stats" aria-live="polite"></h3>
+  <p id="best"></p>
+  <label class="light-control"><input type="checkbox" id="light" checked> 🔥 Kibrit yak</label>
+  <div class="rooms">
+    <button class="room" data-room="0">📚 Kütüphane</button>
+    <button class="room" data-room="1">🍲 Mutfak</button>
+    <button class="room" data-room="2">🪜 Bodrum</button>
+    <button class="room" data-room="3">🕸️ Tavan Arası</button>
+  </div>
+  <div id="die" aria-label="Zar">🎲</div>
+  <p id="msg" aria-live="polite">Bir oda seç.</p>
+  <button id="restart">🔄 Yeniden Başla</button>
+
+<script>
+// Olay: [mesaj, can, kibrit, anahtar, eşya]
+const empty = ["Burada bir şey yok.", 0, 0, 0];
+const key = ["🗝️ Bir anahtar buldun!", 0, 0, 1];
+const food = ["🔥 2 kibrit buldun!", 0, 2, 0];
+const lamp = ["🏮 Fener! 3 tur kibrit harcamazsın.", 0, 0, 0, "lamp"];
+const shield = ["🛡️ Kalkan! Sonraki hasarı engeller.", 0, 0, 0, "shield"];
+const bat = ["🦇 Yarasalar! -1 can", -1, 0, 0];
+const rooms = [
+  [["👻 Fısıltılar! -1 can", -1, 0, 0], empty, empty, empty, key, key],
+  [["🐀 Fare ısırdı! -1 can", -1, 0, 0], empty, food, food, empty, key],
+  [["🪜 Çürük basamak! -1 can", -1, 0, 0],
+   ["🌑 Gölge saldırdı! -1 can", -1, 0, 0],
+   ["💨 Rüzgâr! -1 kibrit", 0, -1, 0],
+   key, key,
+   ["🗝️ Anahtar ve 2 kibrit!", 0, 2, 1]],
+  [bat, bat, empty, shield, lamp, lamp]
+];
+
+const $ = id => document.getElementById(id);
+const buttons = document.querySelectorAll(".room");
+let lives, matches, keys, lantern, guard, over, audio;
+
+// Tarayıcı depolamaya izin vermezse oyun yine çalışsın.
+let best = 0;
+try { best = Number(localStorage.getItem("sonKibrit")) || 0; } catch (e) {}
+
+function sound(freqs) {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    audio = audio || new AudioContextClass();
+    if (audio.state === "suspended") audio.resume();
+
+    freqs.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      const t = audio.currentTime + i * 0.12;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.15, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      o.connect(g).connect(audio.destination);
+      o.start(t);
+      o.stop(t + 0.2);
+    });
+  } catch (e) {
+    // Ses desteklenmiyorsa oyun sessizce devam eder.
+  }
+}
+
+function update() {
+  $("stats").textContent = `❤️ ${lives}  🔥 ${matches}  🗝️ ${keys}/3  🏮 ${lantern}  🛡️ ${guard ? 1 : 0}`;
+  $("best").textContent = `🏆 En yüksek skor: ${best}`;
+  if (matches === 0) $("light").checked = false;
+  $("light").disabled = over || matches === 0 || lantern > 0;
+  buttons.forEach(b => b.disabled = over);
+}
+
+function play(room) {
+  let lit = true;
+  if (lantern > 0) lantern--;
+  else if ($("light").checked && matches > 0) matches--;
+  else lit = false;
+  document.body.classList.toggle("lit", lit);
+
+  const roll = Math.floor(Math.random() * 6) + 1;
+  const result = lit ? roll : roll - 1;
+  $("die").textContent = "⚀⚁⚂⚃⚄⚅"[roll - 1];
+
+  let [text, l, m, k, item] = result < 1
+    ? ["💥 Karanlıkta fena düştün! -2 can", -2, 0, 0]
+    : rooms[room][result - 1];
+
+  if (l < 0 && guard) {
+    l = 0;
+    guard = false;
+    text += " 🛡️ Kalkan seni korudu!";
+  }
+  if (item === "lamp") lantern = 3;
+  if (item === "shield") guard = true;
+
+  lives = Math.max(0, lives + l);
+  matches = Math.max(0, matches + m);
+  keys += k;
+
+  let message = `Zar: ${roll}${lit ? "" : " (karanlıkta: " + result + ")"}<br>${text}`;
+  let notes = l < 0 ? [200, 120] : (k || m > 0 || item) ? [520, 780] : [330];
+
+  if (lives === 0) {
+    over = true;
+    notes = [300, 220, 150, 90];
+    message += "<br><b>💀 Köşk seni yuttu...</b>";
+  } else if (keys >= 3) {
+    over = true;
+    notes = [523, 659, 784, 1047];
+    const score = matches + lives * 3;
+    const title = score >= 13 ? "Köşk senden korkuyor!"
+                : score >= 6 ? "Usta kaşif" : "Kıl payı kurtuldun";
+    message += `<br><b>🏆 Kaçtın! Skor: ${score} (${title})</b>`;
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem("sonKibrit", best); } catch (e) {}
+      message += "<br>🎉 Yeni rekor!";
+    }
+  }
+  $("msg").innerHTML = message;
+  update();
+  sound(notes);
+}
+
+function start() {
+  lives = 3; matches = 10; keys = 0; lantern = 0; guard = false; over = false;
+  $("light").checked = true;
+  $("die").textContent = "🎲";
+  $("msg").textContent = "Bir oda seç.";
+  document.body.classList.remove("lit");
+  update();
+}
+
+buttons.forEach(b => b.onclick = () => play(Number(b.dataset.room)));
+$("restart").onclick = start;
+start();
+</script>
+</body>
+</html>
